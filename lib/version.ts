@@ -7,7 +7,7 @@
 // this constant instead. Bump it at release; the `-dev` suffix marks a v16 branch build.
 //
 // Shared by server (api/index.ts SSR splash) and client (Sidebar, BootSplash, DashboardApp).
-export const APP_VERSION = '16.1.0';
+export const APP_VERSION = '16.1.1';
 
 /** The label users see: "v16.0.0". */
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;

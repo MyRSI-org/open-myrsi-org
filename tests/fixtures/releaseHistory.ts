@@ -14,6 +14,10 @@ const release = (version: string, title: string, date: string | null, summary: s
 export const PREVIOUS_FROM = "15.6.0";
 
 export const RELEASES: readonly Release[] = [
+    release("16.1.1", "Roster and catalogue fixes", "2026-12-28", null, [
+        ["roster-survives-a-bad-role", "fixed", null, null, null, "The roster loads when a member has an invalid role."],
+        ["catalogue-follows-game-updates", "fixed", "quartermaster", "qm:view", ["quartermaster", "Open the Quartermaster"], "The item catalogue keeps up with game updates."],
+    ]),
     release("16.1.0", "Connected", "2026-12-28", null, [
         ["ally-with-self-hosted-orgs", "added", "alliances", "alliance:view", ["alliances", "Open Alliances"], "Ally with orgs that run MyRSI on their own server."],
         ["self-hosted-invite-code", "added", "alliances", "alliance:sign", ["alliances", "Open Alliances"], "Invite a self-hosted org with a code."],

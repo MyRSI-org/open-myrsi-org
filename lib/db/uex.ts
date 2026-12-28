@@ -481,6 +481,19 @@ export function mapUexItemToQmRow(
 }
 
 /**
+ * The commodities with a slug each: the table holds one row per slug, and UEX gives some pairs the same one ("Cobalt" and
+ * "Cobalt (Raw)"). Those take the slug of their own name; one still shared adds its UEX id.
+ */
+export function withDistinctSlugs(commodities: ReadonlyArray<UexCommodity>): UexCommodity[] {
+    const slugOf = (c: UexCommodity) => c.slug || slugify(c.name);
+    const shared = (slugs: string[]) => new Set(slugs.filter((s, i) => slugs.indexOf(s) !== i));
+    const twice = shared(commodities.map(slugOf));
+    const named = commodities.map((c) => (twice.has(slugOf(c)) ? { ...c, slug: slugify(c.name) } : { ...c, slug: slugOf(c) }));
+    const still = shared(named.map((c) => c.slug));
+    return named.map((c) => (still.has(c.slug) ? { ...c, slug: `${c.slug}-${c.id}` } : c));
+}
+
+/**
  * Build a warehouse_platform_commodities row from a UEX commodity. Caller
  * passes a `categoryFkLookup` map of `uex_kind_slug -> platform_category_row.id`.
  */

@@ -33,7 +33,7 @@
 
 import { supabase, handleSupabaseError, isClientCallerFailClosed } from '../common.js';
 import { securityAudit } from '../../audit.js';
-import { RenderableDenial } from '../../errors.js';
+import { PlatformRefusal, RenderableDenial } from '../../errors.js';
 import { log as baseLog } from '../../log.js';
 import { requireUuid } from '../../pgrest.js';
 import {
@@ -43,7 +43,7 @@ import {
 import { createMarketplaceReport } from '../marketplace.js';
 import { marketplaceRefusal, recordGone, standingOn } from './sides.js';
 import { isStage } from './stages.js';
-import { oweListingOffersAgain, oweReport, resolveListingOffers, resolveReportOwed, tellReportDecided } from './notices.js';
+import { oweListingOffersAgain, oweReport, resolveListingOffers, resolveReportOwed, settleListingOffers, tellReportDecided } from './notices.js';
 import { emitPlatformAlert } from '../../platformAlertBus.js';
 
 const log = baseLog.child({ module: 'db.marketplace.moderation' });
@@ -223,14 +223,16 @@ interface DeskReport {
     escalated_at: string | null;
     reporter_id: number | null;
     reporter_org_id: string | null;
+    decision_words: string | null;
+    decided_by_user_id: number | null;
 }
-const DESK_REPORT_COLS = 'id, listing_id, contract_id, status, queue, escalated_at, reporter_id, reporter_org_id';
+const DESK_REPORT_COLS = 'id, listing_id, contract_id, status, queue, escalated_at, reporter_id, reporter_org_id, decision_words, decided_by_user_id';
 
 /**
- * The report a desk act names, in the caller's org's queue and still waiting. Another org's, a cross-tenant one and a
- * missing one are the ONE 404; one this desk sent to the platform is WITH_THE_PLATFORM; one decided is REPORT_DECIDED.
+ * The report a desk act names, in the caller's org's queue, waiting or decided. Another org's, a cross-tenant one and a
+ * missing one are the ONE 404; one this desk sent to the platform is WITH_THE_PLATFORM.
  */
-async function waitingDeskReport(organizationId: string, reportId: number): Promise<DeskReport> {
+async function deskReport(organizationId: string, reportId: number): Promise<DeskReport> {
     const { data, error } = await supabase.from('marketplace_reports')
         .select(DESK_REPORT_COLS)
         .eq('id', reportId)
@@ -243,6 +245,12 @@ async function waitingDeskReport(organizationId: string, reportId: number): Prom
         // Sent there by this desk (an escalation is only ever from the org's queue), or never this desk's at all.
         throw row.escalated_at ? marketplaceRefusal(organizationId, 'WITH_THE_PLATFORM', { reportId }) : recordGone(organizationId, { reportId });
     }
+    return row;
+}
+
+/** The same report while it still waits; one decided is REPORT_DECIDED. */
+async function waitingDeskReport(organizationId: string, reportId: number): Promise<DeskReport> {
+    const row = await deskReport(organizationId, reportId);
     if (!WAITING.includes(row.status)) throw marketplaceRefusal(organizationId, 'REPORT_DECIDED', { reportId });
     return row;
 }
@@ -280,11 +288,26 @@ async function hideListing(organizationId: string, listingId: string): Promise<b
     return true;
 }
 
+/** What a decision left of a listing: its category, and whether it is hidden or taken down. Null where it is gone. A failed read throws. */
+async function listingStands(organizationId: string, listingId: string): Promise<{ hidden: boolean; takenDown: boolean; categoryId: number | null } | null> {
+    const { data, error } = await supabase.from('marketplace_listings')
+        .select('review_hidden_at, moderation_closed_at, category_id')
+        .eq('id', listingId)
+        .eq('organization_id', organizationId)
+        .maybeSingle();
+    handleSupabaseError({ error, message: 'Failed to load the listing' });
+    const row = data as { review_hidden_at: string | null; moderation_closed_at: string | null; category_id: number | null } | null;
+    return row && { hidden: row.review_hidden_at != null, takenDown: row.moderation_closed_at != null, categoryId: row.category_id ?? null };
+}
+
+/** `held`: another report keeps it under review. `as_was`: it was not hidden, or a moderator took it down. */
+type ListingShown = 'shown' | 'held' | 'as_was';
+
 /**
  * Show a hidden listing again (left up, or fixed), unless another report still holds it under review or a moderator took it
- * down; its offers still proposed are owed again. True when this call showed it.
+ * down; its offers still proposed are owed again.
  */
-async function showListing(organizationId: string, listingId: string): Promise<boolean> {
+async function showListing(organizationId: string, listingId: string): Promise<ListingShown> {
     const { count, error: countErr } = await supabase.from('marketplace_reports')
         .select('id', { count: 'exact', head: true })
         .eq('listing_id', listingId)
@@ -292,7 +315,7 @@ async function showListing(organizationId: string, listingId: string): Promise<b
         .eq('status', 'reviewing');
     handleSupabaseError({ error: countErr, message: 'Failed to read the listing\'s reports' });
     if (count == null) throw new Error('Could not tell whether another report holds the listing under review.');
-    if (count > 0) return false;
+    if (count > 0) return 'held';
     const { data, error } = await supabase.from('marketplace_listings')
         .update({ review_hidden_at: null, updated_at: new Date().toISOString() })
         .eq('id', listingId)
@@ -301,7 +324,7 @@ async function showListing(organizationId: string, listingId: string): Promise<b
         .is('moderation_closed_at', null)
         .select('id');
     handleSupabaseError({ error, message: 'Failed to show the listing' });
-    if (((data ?? []) as unknown[]).length === 0) return false;
+    if (((data ?? []) as unknown[]).length === 0) return 'as_was';
     // Count then show is two statements: a report put under review between them (its hide found the listing still hidden
     // and wrote nothing) hides it again here, and its offers stay unowed.
     const { count: again, error: againErr } = await supabase.from('marketplace_reports')
@@ -317,14 +340,17 @@ async function showListing(organizationId: string, listingId: string): Promise<b
             .eq('organization_id', organizationId)
             .is('review_hidden_at', null);
         handleSupabaseError({ error: hideErr, message: 'Failed to hide the listing again' });
-        return false;
+        return 'held';
     }
     await oweListingOffersAgain(organizationId, listingId);
-    return true;
+    return 'shown';
 }
 
+/** How a listing stands once it was taken down: `offers_left` is closed with offers still owed, `gone` is no such listing. */
+export type ListingTakenDown = 'closed' | 'offers_left' | 'gone';
+
 /** Take a listing down: closed by a moderator (its owner never reopens it) and hidden; its open offers stop being owed. */
-async function takeListingDown(organizationId: string, listingId: string): Promise<void> {
+async function takeListingDown(organizationId: string, listingId: string): Promise<ListingTakenDown> {
     const now = new Date().toISOString();
     const { data, error } = await supabase.from('marketplace_listings')
         .update({ status: 'closed', moderation_closed_at: now, review_hidden_at: now, updated_at: now })
@@ -332,7 +358,8 @@ async function takeListingDown(organizationId: string, listingId: string): Promi
         .eq('organization_id', organizationId)
         .select('id');
     handleSupabaseError({ error, message: 'Failed to take the listing down' });
-    if (((data ?? []) as unknown[]).length > 0) await resolveListingOffers(organizationId, listingId, 'taken_down');
+    if (((data ?? []) as unknown[]).length === 0) return 'gone';
+    return (await settleListingOffers(organizationId, listingId, 'taken_down')).whole ? 'closed' : 'offers_left';
 }
 
 /** A category the fix names: a live one of the platform's tree (categories are the platform's, read-only to orgs). */
@@ -393,6 +420,8 @@ export async function putUnderReview(input: { reportId: unknown }, actor: Modera
  * Claim-first on the report (two deciders: one wins, the other is told it is decided); then the listing; then the desk's
  * rows close and the reporter is told, even when the listing's write failed. On the decider's own member listing only a take
  * down is theirs to decide (REPORT_OWN_LISTING, an admin excepted); it can still go to the platform.
+ * The same decision sent again (same member, same words) while its listing's half is not done does that half alone, and
+ * nobody is told twice; any other second decision is REPORT_DECIDED.
  */
 export async function decideReport(
     input: { reportId: unknown; decision: unknown; words: unknown; categoryId?: unknown },
@@ -405,11 +434,35 @@ export async function decideReport(
     const words = wordsOf(org, input.words, { reportId });
     await assertDeskMember(org, actor.userId);
     const categoryId = decision === 'fix' ? await liveCategoryId(org, input.categoryId) : null;
-    const report = await waitingDeskReport(org, reportId);
+    const status = decision === 'leave_up' ? 'dismissed' : 'actioned';
+    const report = await deskReport(org, reportId);
+    const waits = WAITING.includes(report.status);
+    if (!waits) {
+        const same = report.status === status && report.decision_words === words && report.decided_by_user_id === actor.userId;
+        const listing = same && report.listing_id ? await listingStands(org, report.listing_id) : null;
+        const left = listing && !listing.takenDown && (decision === 'take_down' || listing.hidden || (categoryId != null && listing.categoryId !== categoryId));
+        if (!left) throw marketplaceRefusal(org, 'REPORT_DECIDED', { reportId });
+    }
     if (decision !== 'take_down' && actor.ownRecord !== true && report.listing_id) await assertNotOwnListing(org, report.listing_id, actor.userId, reportId);
 
     const now = new Date().toISOString();
-    const status = decision === 'leave_up' ? 'dismissed' : 'actioned';
+    const settleListing = async () => {
+        if (!report.listing_id) return;
+        if (decision === 'take_down') { await takeListingDown(org, report.listing_id); return; }
+        if (categoryId != null) {
+            const { error: catErr } = await supabase.from('marketplace_listings')
+                .update({ category_id: categoryId, updated_at: now })
+                .eq('id', report.listing_id)
+                .eq('organization_id', org);
+            handleSupabaseError({ error: catErr, message: 'Failed to fix the listing' });
+        }
+        await showListing(org, report.listing_id);
+    };
+    if (!waits) {
+        await settleListing();
+        return { reportId, status, decision };
+    }
+
     const { data, error } = await supabase.from('marketplace_reports')
         .update({ status, decision_words: words, decided_by_user_id: actor.userId, decided_at: now, reviewed_at: now })
         .eq('id', reportId)
@@ -421,20 +474,7 @@ export async function decideReport(
     if (((data ?? []) as unknown[]).length === 0) await movedUnder(org, reportId);
 
     try {
-        if (report.listing_id) {
-            if (decision === 'take_down') {
-                await takeListingDown(org, report.listing_id);
-            } else {
-                if (categoryId != null) {
-                    const { error: catErr } = await supabase.from('marketplace_listings')
-                        .update({ category_id: categoryId, updated_at: now })
-                        .eq('id', report.listing_id)
-                        .eq('organization_id', org);
-                    handleSupabaseError({ error: catErr, message: 'Failed to fix the listing' });
-                }
-                await showListing(org, report.listing_id);
-            }
-        }
+        await settleListing();
     } finally {
         await resolveReportOwed(org, reportId, actor, 'decided');
         await tellReportDecided({ reportId, reporterOrgId: report.reporter_org_id, reporterId: report.reporter_id, actorUserId: actor.userId });
@@ -716,6 +756,8 @@ export interface PlatformReportRow {
     reason_category: string; details: string | null; status: string; created_at: string;
     /** Set when an org's desk sent the report on; while it waits, `decision_words` are that desk's. */
     escalated_at: string | null; decided_at: string | null; decision_words: string | null;
+    /** The operator who asks decided it: its listing's half is theirs to send again. Who else did is never said. */
+    decided_by_me: boolean;
     listing?: { id: string; title: string; kind: string; listing_type: string; organization_id: string; review_hidden_at: string | null; moderation_closed_at: string | null } | null;
     /** The reporter's name only; the operator never reads their handle or avatar. */
     reporter?: { id: number; name: string } | null;
@@ -723,14 +765,15 @@ export interface PlatformReportRow {
 }
 
 /** platform:marketplace_list_reports { status }: the platform's queue, newest first, at most 200. A read that fails throws. */
-export async function platformReportQueue(rawStatus: unknown): Promise<PlatformReportRow[]> {
+export async function platformReportQueue(rawStatus: unknown, adminUid: string): Promise<PlatformReportRow[]> {
+    if (typeof adminUid !== 'string' || adminUid.length === 0) throw new Error('platformReportQueue: adminUid is required');
     const status: PlatformReportFilter = rawStatus === undefined || rawStatus === null || rawStatus === '' ? 'open'
         : (PLATFORM_REPORT_FILTERS as readonly unknown[]).includes(rawStatus) ? rawStatus as PlatformReportFilter
             : (() => { throw new Error('platformReportQueue: an unknown status filter'); })();
     let q = supabase.from('marketplace_reports')
         .select(`
             id, listing_id, contract_id, reporter_id, reporter_org_id, reason_category, details, status, created_at,
-            escalated_at, decided_at, decision_words,
+            escalated_at, decided_at, decision_words, reviewed_by_id,
             listing:marketplace_listings(id, title, kind, listing_type, organization_id, review_hidden_at, moderation_closed_at),
             reporter:users!marketplace_reports_reporter_id_fkey(id, name),
             reporter_org:organizations!marketplace_reports_reporter_org_id_fkey(id, slug)
@@ -739,7 +782,8 @@ export async function platformReportQueue(rawStatus: unknown): Promise<PlatformR
     if (status !== 'all') q = q.eq('status', status);
     const { data, error } = await q.order('created_at', { ascending: false }).limit(PLATFORM_QUEUE_MAX);
     handleSupabaseError({ error, message: 'Failed to list reports' });
-    return (data ?? []) as unknown as PlatformReportRow[];
+    return ((data ?? []) as unknown as Array<Omit<PlatformReportRow, 'decided_by_me'> & { reviewed_by_id: string | null }>)
+        .map(({ reviewed_by_id, ...row }) => ({ ...row, decided_by_me: !WAITING.includes(row.status) && reviewed_by_id === adminUid }));
 }
 
 export type PlatformReviewAction = 'dismissed' | 'actioned';
@@ -750,11 +794,15 @@ export const isPlatformReviewAction = (v: unknown): v is PlatformReviewAction =>
  * words, claim-first. Dismissed leaves the listing up and actioned without closeListing keeps it: either shows it again when
  * a desk hid it (unless another report holds it under review). Actioned with closeListing takes it down as a moderator's
  * (closed, hidden, its offers resolved `system:taken_down`). Then the reporter is told, even when the listing's write failed.
+ * The answer says how the listing stands (`listing`) after a take down, and where another report keeps it hidden; a listing that
+ * was not closed, or may still be hidden, is a 503 in words. The same decision sent again (same operator, same words) does the
+ * listing's half alone, and nobody is told twice: a take down always, any other while the listing is hidden. Any other second
+ * decision is refused.
  */
 export async function platformDecideReport(
     input: { reportId: unknown; action: unknown; closeListing?: unknown; words: unknown },
     adminUid: string,
-): Promise<{ reportId: number; status: PlatformReviewAction }> {
+): Promise<{ reportId: number; status: PlatformReviewAction; listing?: ListingTakenDown | 'held' }> {
     if (!isPlatformReviewAction(input.action)) throw new Error('Invalid action');
     const action = input.action;
     const words = platformDecisionWords(input.words);
@@ -762,14 +810,27 @@ export async function platformDecideReport(
     const reportId = platformReportIdOf(input.reportId);
 
     const { data: r, error: rErr } = await supabase.from('marketplace_reports')
-        .select('id, listing_id, listing_org_id, status, queue, reporter_id, reporter_org_id')
+        .select('id, listing_id, listing_org_id, status, queue, reporter_id, reporter_org_id, decision_words, reviewed_by_id')
         .eq('id', reportId)
         .maybeSingle();
     handleSupabaseError({ error: rErr, message: 'Failed to load the report' });
-    const report = r as { listing_id: string | null; listing_org_id: string | null; status: string; queue: string; reporter_id: number | null; reporter_org_id: string | null } | null;
+    const report = r as { listing_id: string | null; listing_org_id: string | null; status: string; queue: string; reporter_id: number | null; reporter_org_id: string | null; decision_words: string | null; reviewed_by_id: string | null } | null;
     // An org's own desk report is the org's: to the platform it is not there at all.
     if (!report || report.queue !== 'platform') throw platformRefusal('RECORD_GONE', { reportId });
-    if (!WAITING.includes(report.status)) throw platformRefusal('REPORT_DECIDED', { reportId });
+    const takesDown = action === 'actioned' && input.closeListing === true;
+    const { listing_id: listingId, listing_org_id: listingOrg } = report;
+    const settleListing = async (): Promise<ListingTakenDown | 'held' | undefined> => {
+        if (!listingId || !listingOrg) return undefined;
+        if (takesDown) return takeListingDown(listingOrg, listingId).catch((e) => notTakenDown(reportId, e));
+        return (await showListing(listingOrg, listingId).catch((e) => notShown(reportId, action, e))) === 'held' ? 'held' : undefined;
+    };
+    if (!WAITING.includes(report.status)) {
+        const same = report.status === action && report.decision_words === words && report.reviewed_by_id === adminUid;
+        const left = same && !!listingId && !!listingOrg && (takesDown || await stillHidden(listingOrg, listingId));
+        if (!left) throw platformRefusal('REPORT_DECIDED', { reportId });
+        const again = await settleListing();
+        return { reportId, status: action, ...(again ? { listing: again } : {}) };
+    }
 
     const now = new Date().toISOString();
     const { data, error } = await supabase.from('marketplace_reports')
@@ -781,17 +842,32 @@ export async function platformDecideReport(
     handleSupabaseError({ error, message: 'Failed to decide the report' });
     if (((data ?? []) as unknown[]).length === 0) throw platformRefusal('REPORT_DECIDED', { reportId });
 
+    let listing: ListingTakenDown | 'held' | undefined;
     try {
-        if (report.listing_id && report.listing_org_id) {
-            if (action === 'actioned' && input.closeListing === true) await takeListingDown(report.listing_org_id, report.listing_id);
-            else await showListing(report.listing_org_id, report.listing_id);
-        }
+        listing = await settleListing();
     } finally {
         // A desk's escalation resolves its own rows best-effort: once the platform decides, none is owed whatever was left.
         if (report.listing_org_id) await resolveReportOwed(report.listing_org_id, reportId, null, 'decided');
         await tellReportDecided({ reportId, reporterOrgId: report.reporter_org_id, reporterId: report.reporter_id, actorUserId: null });
     }
-    return { reportId, status: action };
+    return { reportId, status: action, ...(listing ? { listing } : {}) };
+}
+
+/** The report is decided and its listing was not closed: said in words, filed as a failure, and the same press may be made again. */
+function notTakenDown(reportId: number, err: unknown): never {
+    log.error('marketplace: a decided report\'s listing was not taken down', { reportId, err });
+    throw new PlatformRefusal('Upheld. Listing not taken down and may still be live. Take it down again.', { httpStatus: 503, clientCode: 'LISTING_NOT_CLOSED', attempted: true });
+}
+
+const stillHidden = async (organizationId: string, listingId: string): Promise<boolean> => {
+    const listing = await listingStands(organizationId, listingId);
+    return listing !== null && listing.hidden && !listing.takenDown;
+};
+
+/** The report is decided and its listing may still be hidden: said and filed the same way. */
+function notShown(reportId: number, action: PlatformReviewAction, err: unknown): never {
+    log.error('marketplace: a decided report\'s listing was not shown again', { reportId, err });
+    throw new PlatformRefusal(`${action === 'dismissed' ? 'Dismissed' : 'Upheld'}. The listing may still be hidden from buyers. Show it again.`, { httpStatus: 503, clientCode: 'LISTING_NOT_SHOWN', attempted: true });
 }
 
 /** At most this many reports in one bulk decision. */

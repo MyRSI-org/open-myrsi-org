@@ -6,6 +6,7 @@ import { assertIdsInOrg } from './assertIds.js';
 import { assertWroteRow, auditId } from './recordGone.js';
 import { assertPlatformWroteRow, platformRecordGone } from './platformRecordGone.js';
 import { readExactly, chunksOf } from './exactReads.js';
+import { checkedCount, usesByEntry } from './catalogueCounts.js';
 import { readKeyset, ascending, descending, idKey, type KeysetPageAnswer } from './keysetRead.js';
 import { assertHangarHeadroom, settleHangarOverflow } from './fleetHangar.js';
 import { readOrgHulls, readHull, projectHull, requireClientRoleId, fleetManages, hullFactsOf, HULL_SELECT, type HullRow } from './fleetFilters.js';
@@ -171,6 +172,12 @@ export const FLEET_GROUP_COLS = 'id, name, type, parent_id, commander_id, descri
  *  in-concept), growing by a handful a year, so 2000 is ~5x headroom. */
 const SHIP_CATALOG_LIMIT = 2000;
 
+/** The ships one sync's answer names, of each kind. */
+const SHIP_NAMES_MAX = 50;
+
+/** Ships without a catalogue id filled in by one repair: the next repair goes on with the rest. */
+const SHIP_BACKFILL_LIMIT = 10_000;
+
 /** The joint-ops participant lookup's backstop (a strict subset of one operation's roster's hangars). The org's own
  *  hull read is exact (fleetFilters.readOrgHulls, FLEET_READ_MAX). */
 const USER_SHIP_LIMIT = 10000;
@@ -265,6 +272,10 @@ export async function syncShipCatalog() {
     let upserted = 0;
     let errors = 0;
     let claimed = 0;
+    // Ships whose own entry was written and that an older entry with no id stands beside: nothing was lost, and the two are the operator's to merge.
+    const olderEntries: string[] = [];
+    /** Ships left as they were, by name. */
+    const notWritten: string[] = [];
     for (const v of vehicles) {
         const apiId = v.id as number | undefined;
         if (!apiId) continue; // shipmatrix should always have id; guard anyway
@@ -277,12 +288,25 @@ export async function syncShipCatalog() {
         // upsert below from creating a duplicate row that would split
         // user_ships references off the legacy entry. Only updates rows where
         // external_api_id IS NULL, so we never steal an id from another row.
-        const { data: claimedRows } = await supabase.from('platform_ships')
+        const { data: claimedRows, error: claimError } = await supabase.from('platform_ships')
             .update({ external_api_id: apiId })
             .eq('name', name)
             .eq('manufacturer', manufacturer)
             .is('external_api_id', null)
             .select('id');
+        if (claimError) {
+            // 23505 where a row holds the id already: the write below lands on that row. With none (two old rows of the one name refuse
+            // each other), as after any other failure, writing the ship would add a row beside those it may already have.
+            const { data: holder, error: holderError } = claimError.code !== '23505' ? { data: null, error: null }
+                : await supabase.from('platform_ships').select('id').eq('external_api_id', apiId).maybeSingle();
+            if (!holder) {
+                errors++;
+                if (errors <= 5) log.warn('ship claim failed', { name, apiId, code: claimError.code, holderCode: holderError?.code ?? null });
+                notWritten.push(name);
+                continue;
+            }
+            olderEntries.push(name);
+        }
         if (claimedRows) claimed += claimedRows.length;
 
         const row = {
@@ -322,15 +346,16 @@ export async function syncShipCatalog() {
         const { error } = await supabase.from('platform_ships').upsert(row, { onConflict: 'external_api_id' });
         if (error) {
             errors++;
+            notWritten.push(name);
             if (errors <= 5) log.warn('ship upsert failed', { name, apiId, code: error.code });
         } else {
             upserted++;
         }
     }
     if (errors > 5) log.warn('additional ship upsert errors suppressed', { additionalErrors: errors - 5 });
-    log.info('ship sync complete', { upserted, claimed, errors, images: imageMap.size });
+    log.info('ship sync complete', { upserted, claimed, errors, olderEntries: olderEntries.length, images: imageMap.size });
 
-    return { synced: upserted, claimed, errors, images: imageMap.size };
+    return { synced: upserted, claimed, errors, images: imageMap.size, olderEntries: olderEntries.slice(0, SHIP_NAMES_MAX), notWritten: notWritten.slice(0, SHIP_NAMES_MAX) };
 }
 
 /** A failure as the log may hold it: its kind and code, never its message. */
@@ -338,6 +363,10 @@ const failureOf = (e: unknown): { kind: string; code?: string } => ({
     kind: e instanceof Error ? e.name : typeof e,
     ...(e && typeof e === 'object' && typeof (e as { code?: unknown }).code === 'string' ? { code: (e as { code: string }).code } : {}),
 });
+
+/** A repair's line on an entry whose catalogue id did not land. 23505: another entry holds it, on every run, until the two are merged. */
+const idNotSaved = (row: { id: number; name: string }, code: string): string =>
+    `ERROR on "${row.name}" (id:${row.id}): ${code === '23505' ? 'another entry already holds its catalogue id. Merge the two.' : 'its catalogue id was not saved.'}`;
 
 export async function repairShipCatalogDuplicates() {
     const allVehicles = await fetchAllVehiclesFromApi();
@@ -359,28 +388,34 @@ export async function repairShipCatalogDuplicates() {
     let backfilled = 0;
     let errors = 0;
     const summary: string[] = [];
+    // The ids whose group was not repaired: which entry keeps the id is still to be settled, so none is filled in below.
+    const unsettled = new Set<number>();
 
     // Process groups with 2+ UUIDs — these may have duplicate DB rows
     for (const [apiId, uuids] of apiIdToUuids) {
         if (uuids.length < 2) continue;
 
         try {
-            const { data: dbRows } = await supabase.from('platform_ships')
+            const { data: dbRows, error: rowsError } = await supabase.from('platform_ships')
                 .select('id, name, external_uuid, external_api_id, image_url')
                 .in('external_uuid', uuids);
+            // Thrown before this group is touched: the group is counted as not repaired.
+            if (rowsError) throw rowsError;
 
             if (!dbRows || dbRows.length < 2) continue;
             groupsProcessed++;
 
             // Get usage counts for each DB row
             const shipIds = dbRows.map(r => r.id);
-            const { data: usageData } = await supabase.from('user_ships')
-                .select('ship_id')
-                .in('ship_id', shipIds);
-            const usageMap = new Map<number, number>();
-            for (const u of (usageData || [])) {
-                usageMap.set(u.ship_id, (usageMap.get(u.ship_id) || 0) + 1);
-            }
+            const usageMap = await usesByEntry<{ id: number; ship_id: number }>({
+                what: 'user_ships of a duplicate group', words: "Couldn't count the ships using these entries.", ids: shipIds, entryOf: (r) => r.ship_id,
+                page: (after, size, withCount) => {
+                    let q = supabase.from('user_ships').select('id, ship_id', withCount ? { count: 'exact' } : undefined).in('ship_id', shipIds);
+                    if (after !== null) q = q.gt('id', after);
+                    return q.order('id', { ascending: true }).limit(size);
+                },
+                countOne: (id) => supabase.from('user_ships').select('id', { count: 'exact', head: true }).eq('ship_id', id),
+            });
 
             // Pick canonical: most user_ships refs → has image → lowest DB id
             dbRows.sort((a, b) => {
@@ -404,6 +439,7 @@ export async function repairShipCatalogDuplicates() {
                     summary.push(`Merged "${dupe.name}" (id:${dupe.id}, ${dupeUsage} refs) → "${keep.name}" (id:${keep.id})`);
                 } catch (e) {
                     errors++;
+                    unsettled.add(apiId);
                     // Fixed words for the operator; the error to the log by its code, never its text (a database's words).
                     log.warn('ship catalog repair: a merge failed', { keepId: keep.id, dupeId: dupe.id, ...failureOf(e) });
                     summary.push(`ERROR merging id:${dupe.id} → id:${keep.id}: the merge did not complete.`);
@@ -411,29 +447,53 @@ export async function repairShipCatalogDuplicates() {
             }
 
             // Set external_api_id on the kept entry
-            await supabase.from('platform_ships')
+            const { error: idError } = await supabase.from('platform_ships')
                 .update({ external_api_id: apiId })
                 .eq('id', keep.id);
+            if (idError) {
+                errors++;
+                unsettled.add(apiId);
+                log.warn('ship catalog repair: the kept entry was not given its id', { keepId: keep.id, code: idError.code });
+                summary.push(idNotSaved(keep, idError.code));
+            }
         } catch (e) {
             errors++;
+            unsettled.add(apiId);
             log.warn('ship catalog repair: a group failed', { apiId, ...failureOf(e) });
             summary.push(`ERROR processing API id ${apiId}: this group could not be repaired.`);
         }
     }
 
     // Backfill external_api_id on non-duplicate entries that are missing it
-    const { data: missingApiId } = await supabase.from('platform_ships')
-        .select('id, external_uuid')
-        .is('external_api_id', null)
-        .not('external_uuid', 'is', null);
+    let missingApiId: Array<{ id: number; name: string; external_uuid: string }> = [];
+    try {
+        missingApiId = (await readKeyset<{ id: number; name: string; external_uuid: string }, number>({
+            what: 'platform_ships without a catalogue id', cap: SHIP_BACKFILL_LIMIT, keyOf: (r) => idKey<number>(r), compare: ascending,
+            page: (after, size, withCount) => {
+                let q = supabase.from('platform_ships').select('id, name, external_uuid', withCount ? { count: 'exact' } : undefined)
+                    .is('external_api_id', null).not('external_uuid', 'is', null);
+                if (after !== null) q = q.gt('id', after);
+                return q.order('id', { ascending: true }).limit(size);
+            },
+        })).rows;
+    } catch (e) {
+        // The merges above stand, and their lines are the operator's: this is said beside them, not in place of them.
+        errors++;
+        log.warn('ship catalog repair: the entries without an id were not read', failureOf(e));
+        summary.push('ERROR: the entries without a catalogue id could not be read, so none were filled in.');
+    }
 
-    for (const row of (missingApiId || [])) {
+    for (const row of missingApiId) {
         const apiId = uuidToApiId.get(row.external_uuid);
-        if (apiId) {
+        if (apiId && !unsettled.has(apiId)) {
             const { error } = await supabase.from('platform_ships')
                 .update({ external_api_id: apiId })
                 .eq('id', row.id);
-            if (!error) backfilled++;
+            if (error) {
+                errors++;
+                log.warn('ship catalog repair: an entry was not given its id', { shipId: row.id, code: error.code });
+                summary.push(idNotSaved(row, error.code));
+            } else backfilled++;
         }
     }
 
@@ -511,13 +571,10 @@ export async function updatePlatformShip(shipId: number, updates: Record<string,
 
 export async function deletePlatformShip(shipId: number) {
     assertShipId(shipId);
-    const { count, error: countError } = await supabase.from('user_ships')
-        .select('id', { count: 'exact', head: true })
-        .eq('ship_id', shipId);
     // A count that could not be read is no count of none: the delete is refused, never run unchecked.
-    handleSupabaseError({ error: countError, message: "Couldn't count the ships using this entry. Nothing was deleted." });
+    const count = await checkedCount(supabase.from('user_ships').select('id', { count: 'exact', head: true }).eq('ship_id', shipId), "Couldn't count the ships using this entry. Nothing was deleted.");
 
-    if (count && count > 0) {
+    if (count > 0) {
         throw new Error(`Cannot delete: ${count} user ship(s) reference this entry. Use merge to reassign them first.`);
     }
 

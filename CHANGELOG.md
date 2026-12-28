@@ -2,6 +2,17 @@
 
 What your members will notice is in the app, under **Help, Changelog**. This file is for you: what a release needs from you, and what changed under the hood.
 
+## 16.1.1-open: Roster and catalogue fixes
+
+**Coming from 16.1.0:** deploy it. There is nothing to paste: the database is the same, and Server health goes on saying Database 16.1.0. If you use UEX game data, press **Update** once afterwards under **Admin console, Server, Data & maintenance, Game data**. From 16.0.10, paste `update-16.1.sql` as described for 16.1.0 below.
+
+### Fixed
+
+- **The roster loads when a member has an invalid role.** One such member used to hide everyone. They now show with no permissions, the server log names the role, and an admin can set a new one.
+- **Game data updates take items that changed in a game update.** Items with a new UUID were refused at every update and could leave others in the same run unwritten. Two commodities that share a short name at UEX are both kept now.
+- **Search in items, commodities and locations keeps every character.** Punctuation and names in any alphabet are found as typed.
+- **Deleting a location, item or commodity stops when its uses could not be counted.** It used to read a failed count as none.
+
 ## 16.1.0-open: Connected
 
 **Coming from 16.0.10:** make a backup, then paste [`update-16.1.sql`](./update-16.1.sql) into the SQL Editor of your Supabase project and run it once. See [Updating](./docs/looking-after-it.md#updating). A new server and one that comes from 15.x do not need it.

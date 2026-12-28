@@ -122,7 +122,7 @@ export function whatChangedHome(releases: readonly Pick<Release, 'version'>[], b
     return (releases.find((r) => r.version === want) ?? releases.find((r) => r.version.startsWith(`${briefingLine}.`)) ?? releases[0])?.version ?? null;
 }
 
-/** The release whose node carries the branch: the newest headline release (16.1.0 today), or null. */
+/** The release whose node carries the branch: the newest headline release (16.1.0, not its patches), or null. */
 export function branchRelease(releases: readonly Release[]): string | null {
     return releases.find((r) => releaseTreatment(r) === 'headline')?.version ?? null;
 }

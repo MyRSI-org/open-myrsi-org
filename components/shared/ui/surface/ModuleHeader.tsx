@@ -81,7 +81,7 @@ export interface ModuleHeaderProps {
     title: string;
     /** A fact about the page ("3 places · 11,480 SCU held"), never who is looking. md and up. */
     meta?: ReactNode;
-    /** A count beside the title (the Needs-you page's waiting work, a Chip). Omitted, the title stands alone as ever. */
+    /** A count or a state beside the title (the Needs-you page's waiting work, a Chip; words that wrap go under it where the row is too narrow). Omitted, the title stands alone as ever. */
     badge?: ReactNode;
     /** The page's buttons, primary last. Always drawn. */
     actions?: ReactNode;
@@ -182,7 +182,7 @@ export default function ModuleHeader({ icon, title, meta, badge, actions, more =
                     {heading
                         ? <h1 ref={titleRef} tabIndex={-1} className={TITLE}>{title}</h1>
                         : <span className={TITLE}>{title}</span>}
-                    {badge != null && <span data-module-badge="" className="inline-flex flex-none items-center">{badge}</span>}
+                    {badge != null && <span data-module-badge="" className="inline-flex max-w-full flex-none items-center">{badge}</span>}
                     {only && (
                         <span data-module-here="" className="-ml-1 inline-flex min-w-0 items-center gap-2 text-[15px] font-medium text-mute md:-ml-1.5 md:text-[16px]">
                             <i aria-hidden="true" className="fa-solid fa-chevron-right text-[9px] text-faint" />

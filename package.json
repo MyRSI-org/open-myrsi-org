@@ -1,7 +1,7 @@
 {
   "name": "open-myrsi-org",
   "private": true,
-  "version": "16.1.0",
+  "version": "16.1.1",
   "license": "SEE LICENSE IN LICENCE.md",
   "type": "module",
   "scripts": {

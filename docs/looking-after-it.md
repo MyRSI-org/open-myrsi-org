@@ -85,6 +85,8 @@ It only happens when there is no admin at all. An admin who is banned still coun
 
 Pull the new version and deploy it again. A release that changes the database says so in [`CHANGELOG.md`](../CHANGELOG.md), with what to do.
 
+**From 16.1.0 to 16.1.1:** deploy it. The database does not change.
+
 **From 16.0.10 to 16.1:** make a backup, then paste [`update-16.1.sql`](../update-16.1.sql) into the SQL Editor of your Supabase project and press **Run** once. The server may go on running, before or after the new version. Without the file everything works but alliances on myrsi.org. From 15.x you do not need it: follow [the upgrade guide](../UPGRADE_TO_V16.md).
 
 Never run a `schema.sql` on a database that has your org in it. It is for empty databases, and it refuses.

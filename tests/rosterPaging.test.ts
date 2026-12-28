@@ -310,16 +310,26 @@ describe('readRosterWindow — every member up to ROSTER_CAP, whatever max-rows 
         for (const c of usersCalls()) expect(c.select).not.toMatch(/role_permissions/);
     });
 
-    it('A roles read that fails, or that does not answer a row\'s role, fails the roster — never a member without grants', async () => {
-        seed(5);
-        h.state.rows.roles = h.state.rows.roles.filter(r => r.organization_id !== ORG);
-        expect(await readRosterWindow(ORG)).toEqual({ failed: true });
-        // The role is read by id first (a role past the org read's cap, or made mid-read) before the roster is refused.
+    it('A member on another org\'s role keeps their row with no grants, and never hides the rest', async () => {
+        // Role 2 is another org's: user 100 holds it (one such row hid an org's whole roster).
+        seed(5, [{ id: 100, organization_id: ORG, deleted_at: null, name: 'stray', role_id: 2 }]);
+        h.state.rows.roles.push({ id: 2, organization_id: OTHER, grants: [{ permission: { name: 'admin:access' } }] });
+        const out = await readRosterWindow(ORG);
+        expect(out.failed).toBe(false);
+        if (out.failed) return;
+        expect(ids(out.rows)).toEqual([3, 6, 9, 12, 15, 100]);
+        for (const r of out.rows.slice(0, 5)) expect(r.role?.role_permissions).toEqual([{ permission: { name: 'user:view:roster' } }]);
+        expect(out.rows[5].role?.role_permissions).toEqual([]);
+        // Said once for the role, with how many hold it.
+        expect(h.logger.error).toHaveBeenCalledTimes(1);
+        expect(h.logger.error).toHaveBeenCalledWith(expect.stringMatching(/not this org's/), { organizationId: ORG, roleId: 2, members: 1 });
+        // The role was read by id first (it may be past the org read's cap, or made mid-read), this org's alone.
         const byId = h.state.calls.filter(c => c.table === 'roles');
         expect(byId).toHaveLength(2);
         expect(byId[1].preds).toContainEqual({ op: 'eq', col: 'organization_id', val: ORG });
+    });
 
-        h.state.calls = [];
+    it('A role answered with no list of grants fails the roster — never a member without the grants they hold', async () => {
         seed(5);
         h.state.rows.roles = [{ id: 1, organization_id: ORG }];
         expect(await readRosterWindow(ORG)).toEqual({ failed: true });

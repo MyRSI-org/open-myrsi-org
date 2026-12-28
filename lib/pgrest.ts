@@ -166,6 +166,26 @@ export function containsForOr(raw: string): string {
     return quoteFilterValue(escapeRegexLiteral(raw));
 }
 
+/** The most characters of a list's search box that are searched. */
+export const LIST_SEARCH_MAX = 100;
+
+/** What a list's search box asks for: every row, no row (answer none and count 0 with no read), or the `.or()` tree to add. */
+export type ListSearch = { rows: 'all' } | { rows: 'none' } | { rows: 'matching'; or: string };
+
+/**
+ * A searched list's filter, one for the list and its count. An empty box is every row; text with no letter or figure in any
+ * alphabet matches no row; anything else is a "contains" over `columns` with every character typed kept (containsForOr), so an
+ * address, an underscore and every alphabet search as typed.
+ */
+export function listSearchOf(raw: unknown, columns: readonly string[]): ListSearch {
+    // A control character or half a pair is no text a column can hold.
+    const typed = String(raw ?? '').replace(/[\p{Cc}\p{Cs}]/gu, ' ').trim();
+    if (typed === '') return { rows: 'all' };
+    if (!/[\p{L}\p{N}]/u.test(typed)) return { rows: 'none' };
+    const value = containsForOr(Array.from(typed).slice(0, LIST_SEARCH_MAX).join('').trim());
+    return { rows: 'matching', or: columns.map((c) => `${c}.imatch.${value}`).join(',') };
+}
+
 /** Encoded characters one read's filter terms may come to: they ride in its address, which PostgREST repeats in a header no longer than 16 kB. */
 export const FILTER_CHARS = 6_000;
 /**

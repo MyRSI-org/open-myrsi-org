@@ -741,8 +741,8 @@ export async function readRosterWindow(organizationId: string | undefined, opts:
     const paged = await pageRosterRows(organizationId, readPage);
     if (paged.failed) return { failed: true };
     const { rows, saturated } = paged;
-    // Each row's role with its grants, as the list select's embed set it. A grants read that failed, or a role on a row
-    // that it and the read by id after it do not answer, fails the roster: never a member without their grants.
+    // Each row's role with its grants, as the list select's embed set it. A grants read that failed fails the roster; a role
+    // that is not this org's grants nothing, and its members keep their rows (attachRosterRoleGrants).
     let withGrants: RosterRow[] | null;
     try {
         withGrants = await attachRosterRoleGrants(organizationId, rows, await grantsRead);
@@ -868,8 +868,9 @@ async function readRosterRoleGrants(organizationId: string): Promise<RosterGrant
 /**
  * Each roster row's role with its grants, as USER_LIST_SELECT_QUERY's embed sets them (`role.role_permissions`), so toUser
  * reads what it always read. A role the org read did not answer (past its cap, or made while the roster was read) is read by
- * id, this org's alone; one still unanswered, or any failed read, is null: the roster is omitted, never a member read with no
- * grants (which would draw them with no permission and the wrong tier).
+ * id, this org's alone. Any failed read, or a role answered with no list of grants, is null: the roster is omitted. A role that
+ * read answers no row for is not this org's (another org's, left by the February 2026 bug): its members keep their rows with NO
+ * grants, never the other org's, so one bad row cannot hide the whole roster and an admin can give them a role again.
  */
 async function attachRosterRoleGrants(organizationId: string, rows: RosterRow[], read: RosterGrantsRead): Promise<RosterRow[] | null> {
     if (!read) return null;
@@ -879,6 +880,7 @@ async function attachRosterRoleGrants(organizationId: string, rows: RosterRow[],
         return typeof id === 'number' ? id : null;
     };
     const missing = [...new Set(rows.map(roleIdOf).filter((id): id is number => id !== null && !read.has(id)))];
+    const notThisOrgs = new Set<number>();
     for (let i = 0; i < missing.length; i += ROSTER_ROLES_CAP) {
         const chunk = missing.slice(i, i + ROSTER_ROLES_CAP);
         const { data, error } = await supabase.from('roles').select(ROSTER_ROLE_GRANTS_SELECT)
@@ -892,11 +894,18 @@ async function attachRosterRoleGrants(organizationId: string, rows: RosterRow[],
             return null;
         }
         for (const [id, grants] of more) read.set(id, grants);
+        const answered = new Set((data as unknown as Array<{ id?: unknown }>).map((role) => role?.id));
+        for (const id of chunk) if (!answered.has(id)) notThisOrgs.add(id);
+    }
+    for (const id of notThisOrgs) {
+        log.error('members hold a role that is not this org\'s — shown with no permissions', {
+            organizationId, roleId: id, members: rows.filter((r) => roleIdOf(r) === id).length,
+        });
     }
     const out: RosterRow[] = [];
     for (const r of rows) {
         const id = roleIdOf(r);
-        const grants = id === null ? undefined : read.get(id);
+        const grants = id === null ? undefined : notThisOrgs.has(id) ? [] : read.get(id);
         if (!grants) {
             log.error('a roster row\'s role was not answered by the grants read — the roster is omitted', { organizationId, roleId: id });
             return null;

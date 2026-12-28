@@ -5,7 +5,8 @@ import { throwIfNameTaken } from './nameTaken.js';
 import { assertPlatformWroteRow } from './platformRecordGone.js';
 import { log as baseLog } from '../log.js';
 import { moveNames } from '../listJoins.js';
-import { requireUuid, sanitizeOrSearchTerm, escapeLikePattern } from '../pgrest.js';
+import { requireUuid, escapeLikePattern, listSearchOf } from '../pgrest.js';
+import { checkedCount, usesByEntry, wholeCatalogue } from './catalogueCounts.js';
 import { STOCK_SEARCH_READ_MAX, stockItemsOf, stockSearchRows, type StockItem, type StockLine } from '../logistics/stockItems.js';
 import { toWarehousePlatformCommodity, toWarehousePlatformCategory } from './mappers.js';
 import { assertPlaceLive } from './places.js';
@@ -23,6 +24,7 @@ import {
     fetchUexCommodities,
     mapUexCommodityToWarehouseRow,
     slugify,
+    withDistinctSlugs,
 } from './uex.js';
 import type {
     ListMeta,
@@ -2049,10 +2051,10 @@ export async function updatePlatformCommodityCategory(id: number, patch: Partial
 }
 
 export async function deletePlatformCommodityCategory(id: number) {
-    const { count } = await supabase.from('warehouse_platform_commodities')
+    const count = await checkedCount(supabase.from('warehouse_platform_commodities')
         .select('id', { count: 'exact', head: true })
-        .eq('platform_category_id', id);
-    if (count && count > 0) {
+        .eq('platform_category_id', id), "Couldn't count the commodities in this category. Nothing was deleted.");
+    if (count > 0) {
         throw new Error(`Cannot delete: ${count} commodity row(s) reference this category. Reassign first.`);
     }
     const { data: gone, error } = await supabase.from('warehouse_platform_categories')
@@ -2072,14 +2074,16 @@ export interface ListPlatformCommoditiesOptions {
     offset?: number;
 }
 
+/** What the commodities' search box looks in, for the list and its count. */
+const COMMODITY_SEARCH_COLS = ['name', 'kind', 'code'] as const;
+
 export async function getPlatformCommodityCatalog(opts: ListPlatformCommoditiesOptions = {}): Promise<WarehousePlatformCommodity[]> {
+    const search = listSearchOf(opts.search, COMMODITY_SEARCH_COLS);
+    if (search.rows === 'none') return [];
     const limit = Math.min(Math.max(opts.limit ?? 50, 1), 500);
     const offset = Math.max(opts.offset ?? 0, 0);
     let qb = supabase.from('warehouse_platform_commodities').select('id, external_id, external_uuid, slug, name, code, kind, weight_scu, price_buy, price_sell, is_available, is_available_live, is_visible, is_extractable, is_mineral, is_raw, is_pure, is_refined, is_refinable, is_harvestable, is_buyable, is_sellable, is_temporary, is_illegal, is_volatile_qt, is_volatile_time, is_inert, is_explosive, is_buggy, is_fuel, wiki_url, platform_category_id, uex_date_added, uex_date_modified, last_synced_at, created_at, updated_at');
-    const safe = sanitizeOrSearchTerm(opts.search);
-    if (safe) {
-        qb = qb.or(`name.ilike.%${safe}%,kind.ilike.%${safe}%,code.ilike.%${safe}%`);
-    }
+    if (search.rows === 'matching') qb = qb.or(search.or);
     if (opts.platformCategoryId != null) qb = qb.eq('platform_category_id', opts.platformCategoryId);
     if (opts.illegalOnly) qb = qb.eq('is_illegal', true);
     if (opts.legalOnly) qb = qb.or('is_illegal.is.null,is_illegal.eq.false');
@@ -2092,40 +2096,37 @@ export async function getPlatformCommodityCatalog(opts: ListPlatformCommoditiesO
 
 /**
  * Platform commodities with usage counts for the visible page: how many org catalog lines carry
- * the commodity's key (warehouse_catalog.platform_commodity_id). Display only — past
- * USAGE_READ_CAP lines on one page the count is a lower bound; the delete path counts exactly.
+ * the commodity's key (warehouse_catalog.platform_commodity_id). Exact, or the read throws.
  */
-const USAGE_READ_CAP = 1000;
 export async function getPlatformCommodityCatalogWithUsage(opts: ListPlatformCommoditiesOptions = {}): Promise<WarehousePlatformCommodityWithUsage[]> {
     const rows = await getPlatformCommodityCatalog(opts);
     if (rows.length === 0) return [];
-    const { data: usageRows, error } = await supabase.from('warehouse_catalog')
-        .select('platform_commodity_id')
-        .in('platform_commodity_id', rows.map(c => c.id))
-        .order('id', { ascending: true })
-        .limit(USAGE_READ_CAP);
-    handleSupabaseError({ error, message: 'Failed to count platform commodity usage' });
-    const usage = new Map<number, number>();
-    for (const r of usageRows ?? []) {
-        if (r.platform_commodity_id === null) continue;
-        usage.set(r.platform_commodity_id, (usage.get(r.platform_commodity_id) ?? 0) + 1);
-    }
+    const ids = rows.map(c => c.id);
+    const usage = await usesByEntry<{ id: number; platform_commodity_id: number | null }>({
+        what: 'warehouse_catalog commodity usage', words: "Couldn't count the org catalog lines using these commodities.", ids, entryOf: (r) => r.platform_commodity_id,
+        page: (after, size, withCount) => {
+            let q = supabase.from('warehouse_catalog').select('id, platform_commodity_id', withCount ? { count: 'exact' } : undefined).in('platform_commodity_id', ids);
+            if (after !== null) q = q.gt('id', after);
+            return q.order('id', { ascending: true }).limit(size);
+        },
+        countOne: (id) => supabase.from('warehouse_catalog').select('id', { count: 'exact', head: true }).eq('platform_commodity_id', id),
+    });
     return rows.map(c => ({ ...c, usageCount: usage.get(c.id) ?? 0 }));
 }
 
 export async function getPlatformCommodityCatalogCount(opts: ListPlatformCommoditiesOptions = {}): Promise<number> {
+    const search = listSearchOf(opts.search, COMMODITY_SEARCH_COLS);
+    if (search.rows === 'none') return 0;
     let qb = supabase.from('warehouse_platform_commodities').select('id', { count: 'exact', head: true });
-    const safe = sanitizeOrSearchTerm(opts.search);
-    if (safe) {
-        qb = qb.or(`name.ilike.%${safe}%,kind.ilike.%${safe}%,code.ilike.%${safe}%`);
-    }
+    if (search.rows === 'matching') qb = qb.or(search.or);
     if (opts.platformCategoryId != null) qb = qb.eq('platform_category_id', opts.platformCategoryId);
     if (opts.illegalOnly) qb = qb.eq('is_illegal', true);
     if (opts.legalOnly) qb = qb.or('is_illegal.is.null,is_illegal.eq.false');
     const { count, error } = await qb;
     if (error && error.code === '42P01') return 0;
     handleSupabaseError({ error, message: 'Failed to count platform commodities' });
-    return count ?? 0;
+    if (typeof count !== 'number') throw new Error("Couldn't count the commodities. Try again.");
+    return count;
 }
 
 /**
@@ -2136,7 +2137,7 @@ export async function getPlatformCommodityCatalogCount(opts: ListPlatformCommodi
  *   2. Upsert each commodity row by external_id (the UEX commodity id).
  */
 export async function syncPlatformCommodityCatalog() {
-    const commodities = await fetchUexCommodities();
+    const commodities = withDistinctSlugs(await fetchUexCommodities());
     log.info('uex commodities fetched', { count: commodities.length });
 
     // Pass 1: categories
@@ -2147,31 +2148,38 @@ export async function syncPlatformCommodityCatalog() {
         if (slug && !distinctKinds.has(slug)) distinctKinds.set(slug, c.kind);
     }
 
-    const { data: existingCats } = await supabase.from('warehouse_platform_categories').select('id, slug, display_name');
-    const existingBySlug = new Map<string, { id: number; display_name: string }>();
-    for (const r of (existingCats || [])) {
-        existingBySlug.set(r.slug, { id: r.id, display_name: r.display_name });
-    }
+    // Read before any write: with no categories known, every commodity would be written with none.
+    const { data: existingCats, error: catsError } = await supabase.from('warehouse_platform_categories').select('id, slug');
+    handleSupabaseError({ error: catsError, message: "Couldn't load the commodity categories. Nothing was synced." });
+    const existingBySlug = new Map<string, number>();
+    for (const r of (existingCats || [])) existingBySlug.set(r.slug, r.id);
 
     const catFkLookup = new Map<string, number>();
     let categoriesInserted = 0;
     let categoriesUpdated = 0;
+    let categoryErrors = 0;
 
     for (const [slug, kind] of distinctKinds) {
-        const existing = existingBySlug.get(slug);
-        if (existing) {
+        const existingId = existingBySlug.get(slug);
+        if (existingId !== undefined) {
             // Refresh uex_kind only; preserve admin-edited display_name.
             const { error } = await supabase.from('warehouse_platform_categories')
                 .update({ uex_kind: kind, updated_at: new Date().toISOString() })
-                .eq('id', existing.id);
-            if (!error) categoriesUpdated++;
-            catFkLookup.set(slug, existing.id);
+                .eq('id', existingId);
+            if (error) {
+                categoryErrors++;
+                log.warn('commodity category update failed', { slug, code: error.code });
+            } else categoriesUpdated++;
+            catFkLookup.set(slug, existingId);
         } else {
             const { data, error } = await supabase.from('warehouse_platform_categories')
                 .insert({ slug, uex_kind: kind, display_name: kind })
                 .select('id')
                 .single();
-            if (!error && data) {
+            if (error || !data) {
+                categoryErrors++;
+                log.warn('commodity category insert failed', { slug, code: error?.code });
+            } else {
                 catFkLookup.set(slug, data.id);
                 categoriesInserted++;
             }
@@ -2206,12 +2214,14 @@ export async function syncPlatformCommodityCatalog() {
         }
     }
 
-    log.info('uex commodities sync done', { synced: updated, errors, categoriesInserted, categoriesUpdated });
+    log.info('uex commodities sync done', { synced: updated, errors, categoriesInserted, categoriesUpdated, categoryErrors });
     return {
         commoditiesSynced: updated,
         commodityErrors: errors,
         categoriesInserted,
         categoriesUpdated,
+        /** Category rows that failed to save: a new one's commodities are written with no category. */
+        categoryErrors,
     };
 }
 
@@ -2231,11 +2241,9 @@ export async function updatePlatformCommodity(id: number, patch: Partial<Tables<
  * carries the commodity's key. The FK (ON DELETE RESTRICT) is the backstop.
  */
 export async function deletePlatformCommodity(id: number) {
-    const { count, error: countErr } = await supabase.from('warehouse_catalog')
+    const used = await checkedCount(supabase.from('warehouse_catalog')
         .select('id', { count: 'exact', head: true })
-        .eq('platform_commodity_id', id);
-    handleSupabaseError({ error: countErr, message: 'Failed to check commodity usage before delete' });
-    const used = count ?? 0;
+        .eq('platform_commodity_id', id), "Couldn't count the org catalog lines using this commodity. Nothing was deleted.");
     if (used > 0) {
         throw new Error(`Cannot delete: ${used} org catalog ${used === 1 ? 'line uses' : 'lines use'} this commodity. Merge it into another instead.`);
     }
@@ -2271,10 +2279,14 @@ export async function repairPlatformCommodityCatalogDuplicates() {
     // UEX commodities are keyed by external_id (UNIQUE constraint), so true
     // duplicates can only come from manual admin inserts. Find rows sharing
     // a slug and report them — don't auto-merge since we can't pick canonical.
-    const { data } = await supabase.from('warehouse_platform_commodities')
-        .select('id, slug, name, external_id');
+    const rows = await wholeCatalogue<{ id: number; slug: string; name: string; external_id: number }>('warehouse_platform_commodities duplicate check',
+        (after, size, withCount) => {
+            let q = supabase.from('warehouse_platform_commodities').select('id, slug, name, external_id', withCount ? { count: 'exact' } : undefined);
+            if (after !== null) q = q.gt('id', after);
+            return q.order('id', { ascending: true }).limit(size);
+        });
     const bySlug = new Map<string, Array<{ id: number; name: string; external_id: number }>>();
-    for (const r of (data || [])) {
+    for (const r of rows) {
         if (!bySlug.has(r.slug)) bySlug.set(r.slug, []);
         bySlug.get(r.slug)!.push({ id: r.id, name: r.name, external_id: r.external_id });
     }

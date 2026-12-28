@@ -458,13 +458,11 @@ const KNOWN_UNCAPPED: ReadonlySet<string> = new Set([
     //       control. Unbounded, but not a lever a tenant member can pull. Both
     //       are still unbounded scans and should get caps.
     'lib/db/platform.ts::readPlatformSettingsNow::platform_settings',                // UNAUTH-REACHABLE (SSR + public API); tiny + process-cached
-    'lib/db/fleet.ts::repairShipCatalogDuplicates::platform_ships',                  // platform admin: catalogue repair
     'lib/db/marketplace.ts::listAllMarketplaceCategories::marketplace_categories',   // platform admin: category CRUD screen
     'lib/db/quartermaster.ts::listPlatformItemCategories::quartermaster_platform_categories',   // platform admin
     'lib/db/quartermaster.ts::loadPlatformCategoryFkLookup::quartermaster_platform_categories', // internal to the game catalogue sync
     'lib/db/seeder.ts::seedNewOrganization::permissions',                            // org provisioning; platform-owned seed list
     'lib/db/warehouse.ts::listPlatformCommodityCategories::warehouse_platform_categories',      // platform admin
-    'lib/db/warehouse.ts::repairPlatformCommodityCatalogDuplicates::warehouse_platform_commodities', // platform admin
     'lib/db/warehouse.ts::syncPlatformCommodityCatalog::warehouse_platform_categories',         // platform admin
 
     // ---- ORG-SCOPED (14 findings / 12 keys) ----
@@ -506,7 +504,6 @@ const KNOWN_UNCAPPED: ReadonlySet<string> = new Set([
     'lib/db/ops.ts::broadcastOperationAlert::operation_participants',                // push fan-out for one op
     'lib/db/ops.ts::operationAllowedOrgIds::operation_allied_orgs',
     'lib/db/ops.ts::setOperationPayoutSplits::operation_participants',               // aggregation (split maths)
-    'lib/db/quartermaster.ts::repairPlatformItemCatalogDuplicates::quartermaster_catalog',
     'lib/db/requests.ts::dispatchMembers::request_responders',
 
     // ---- IN-BOUNDED (65 findings / 61 keys) ----
@@ -530,14 +527,12 @@ const KNOWN_UNCAPPED: ReadonlySet<string> = new Set([
     'lib/db/academy.ts::fetchUserRefs::users',
     'lib/db/assertIds.ts::deny::<dynamic>',                                          // the generic in-org assert helper
     'lib/db/fleet.ts::repairShipCatalogDuplicates::platform_ships',
-    'lib/db/fleet.ts::repairShipCatalogDuplicates::user_ships',
     'lib/db/intel.ts::syncOneFeed::security_limiting_markers',
     'lib/db/notifications.ts::assertNotificationsOwned::notifications',
     'lib/db/ops.ts::assertMarkersInOrg::security_limiting_markers',
     'lib/db/ops.ts::createOperation::security_limiting_markers',
     'lib/db/public.ts::getPublicFeaturedTestimonials::service_requests',
     'lib/db/public.ts::verifyFeaturedTestimonialIdsBelongToOrg::service_requests',
-    'lib/db/quartermaster.ts::getPlatformItemCatalogWithUsage::quartermaster_inventory',
     'lib/db/quartermaster.ts::issueDirectBulk::quartermaster_inventory',
     'lib/db/quartermaster.ts::mergePlatformItems::quartermaster_catalog',
     'lib/db/quartermaster.ts::returnIssuanceBulk::quartermaster_issuances',
@@ -569,45 +564,47 @@ const KNOWN_UNCAPPED: ReadonlySet<string> = new Set([
  * unchanged; the buckets just stopped lying about where the debt is.
  */
 // Ratcheted down by one (IN-BOUNDED 65 → 64) when the Academy's in-org + Client-tier membership check moved into
-// assertEnrollableStudents and gained an explicit .limit(MAX_ASSIGN). Debt paid off, so the ceiling comes with it — leaving the
-// old number would bank a free slot for the next uncapped read. RAISED by one, deliberately, for getWithdrawnCandidateIds — the
-// only increase this ratchet has taken. It is a new AGGREGATION read on the tally path: the withdrawal list decides which
-// ballots are void, so a truncating .limit() would silently re-enlist a candidate who stood down and seat them in a government
-// position. That is the same carve-out getVotesForElection and the tally reads sit under, and the only shape of read this
-// ceiling may ever be raised for. Anything else: cap the read instead. Down by four: deleteQmLocation went (a place is archived,
-// never deleted), listQmLocations + deleteWarehouseCatalogItem's stock read gained caps, and the conclude participant read moved
-// out of updateOperationStatus into the capped onOperationConcluded. Down by four: the count reads its ballots, candidates and
-// withdrawals through readExactly (lib/db/exactReads.ts — paged, checked against an exact head count, org-scoped), so
-// getVotesForElection, tallyPreferentialFull and getWithdrawnCandidateIds are gone rather than carved out, and
-// getElectionsState's hasVoted read is capped at the list's own 50. The carve-out the RAISE above made is paid back with them.
-// Down by six more (motions, bills and orders): the running tallies and the conclusions count each vote value with an exact head
-// count (updateLegislationVoteCounts / updateMotionVoteCounts are gone, and with them the last two AGGREGATION carve-outs on
-// this path); the order-issuing and veto seat reads are live-seat filtered, org-scoped and capped; the motions hasVoted read is
-// capped at the list's own size. The shape split also corrects the elections half's bucket: the HEAD scan filed
-// getWithdrawnCandidateIds as ORG-SCOPED, not PARENT-EQ. Down by one (PARENT-EQ 30 → 29, the port of main's c5cafd9):
-// broadcastOperationAlert stopped reading every allied org itself and took the ACCEPTED set from operationAllowedOrgIds, whose
-// read is already on the list. Down by one: getRatingHistoryForUser went with its only caller (`admin:get_rating_history`, which
-// showed the admin's own ratings) and its uncapped participation read. Down by one: notifyDiscordEam went with the old one-row
-// EAM; its settings read is now lib/db/eam.ts readEamSettings, capped at the two keys it asks for. Down by one:
-// generateAARDraftForOperation reads at most AAR_DRAFT_ENTRY_CAP (500) contributions, newest first. Down by eight: the
-// callerless v15 Intelligence readers and writers went (the caution-note writers, the v15 report and bulletin writers, the
-// dedupes, the warrant-to-report sync and the hub list). Down by five: certify reads the one recommend rule (recommendReadiness,
-// capped and chunked) in place of allRequiredOutcomesCompetent's two reads, and the enrolment detail's verdicts and the bulk
-// recommend's two reads gained their caps. Down by two: getPlatformCustomers' org owner read and getPlatformOrgsWithOwners'
-// owner emails are paged (lib/db/keysetRead.ts) and chunked. Down by four (total 81 → 77); an org past the cap is judged
-// unreadable and written nothing. Down by one: bulkAddIntelTags' read-merge-write fallback went; the tag function answers the
-// ids it changed and the server counts those. Down by one: the withdrawal lists' on-hand read is limited to its ids. Down by one
-// (total 72 → 71, IN-BOUNDED 39 → 38, mcb-1207): the audit log's actor-email read is limited to its ids. Down by one: an
-// officer's feed Sync reads at most TRUSTED_FEEDS_PER_ORG_MAX + 1 feeds. Down by one: the customers page's org counts are
-// keyset-paged (orgCountsOfOwners), a failed page thrown in words rather than read as 0. Down by one: the joint signal's
-// per-signal ally read is gone; the funnel (decideOperationSignal) reads the links embedded in the operation's own row. Down by
-// one: the operation templates list reads at most OPERATION_TEMPLATES_CAP, its meta saying when it reached them.
-const MAX_UNCAPPED_TOTAL = 53;
+// assertEnrollableStudents and gained an explicit .limit(MAX_ASSIGN). Debt paid off, so the ceiling comes with it — leaving the old
+// number would bank a free slot for the next uncapped read. RAISED by one, deliberately, for getWithdrawnCandidateIds — the only
+// increase this ratchet has taken. It is a new AGGREGATION read on the tally path: the withdrawal list decides which ballots are
+// void, so a truncating .limit() would silently re-enlist a candidate who stood down and seat them in a government position. That
+// is the same carve-out getVotesForElection and the tally reads sit under, and the only shape of read this ceiling may ever be
+// raised for. Anything else: cap the read instead. Down by four: deleteQmLocation went (a place is archived, never deleted),
+// listQmLocations + deleteWarehouseCatalogItem's stock read gained caps, and the conclude participant read moved out of
+// updateOperationStatus into the capped onOperationConcluded. Down by four: the count reads its ballots, candidates and withdrawals
+// through readExactly (lib/db/exactReads.ts — paged, checked against an exact head count, org-scoped), so getVotesForElection,
+// tallyPreferentialFull and getWithdrawnCandidateIds are gone rather than carved out, and getElectionsState's hasVoted read is
+// capped at the list's own 50. The carve-out the RAISE above made is paid back with them. Down by six more (motions, bills and
+// orders): the running tallies and the conclusions count each vote value with an exact head count (updateLegislationVoteCounts /
+// updateMotionVoteCounts are gone, and with them the last two AGGREGATION carve-outs on this path); the order-issuing and veto seat
+// reads are live-seat filtered, org-scoped and capped; the motions hasVoted read is capped at the list's own size. The shape split
+// also corrects the elections half's bucket: the HEAD scan filed getWithdrawnCandidateIds as ORG-SCOPED, not PARENT-EQ. Down by one
+// (PARENT-EQ 30 → 29, the port of main's c5cafd9): broadcastOperationAlert stopped reading every allied org itself and took the
+// ACCEPTED set from operationAllowedOrgIds, whose read is already on the list. Down by one: getRatingHistoryForUser went with its
+// only caller (`admin:get_rating_history`, which showed the admin's own ratings) and its uncapped participation read. Down by one:
+// notifyDiscordEam went with the old one-row EAM; its settings read is now lib/db/eam.ts readEamSettings, capped at the two keys it
+// asks for. Down by one: generateAARDraftForOperation reads at most AAR_DRAFT_ENTRY_CAP (500) contributions, newest first. Down by
+// eight: the callerless v15 Intelligence readers and writers went (the caution-note writers, the v15 report and bulletin writers,
+// the dedupes, the warrant-to-report sync and the hub list). Down by five: certify reads the one recommend rule
+// (recommendReadiness, capped and chunked) in place of allRequiredOutcomesCompetent's two reads, and the enrolment detail's
+// verdicts and the bulk recommend's two reads gained their caps. Down by two: getPlatformCustomers' org owner read and
+// getPlatformOrgsWithOwners' owner emails are paged (lib/db/keysetRead.ts) and chunked. Down by four (total 81 → 77); an org past
+// the cap is judged unreadable and written nothing. Down by one: bulkAddIntelTags' read-merge-write fallback went; the tag function
+// answers the ids it changed and the server counts those. Down by one: the withdrawal lists' on-hand read is limited to its ids.
+// Down by one (total 72 → 71, IN-BOUNDED 39 → 38, mcb-1207): the audit log's actor-email read is limited to its ids. Down by one:
+// an officer's feed Sync reads at most TRUSTED_FEEDS_PER_ORG_MAX + 1 feeds. Down by one: the customers page's org counts are
+// keyset-paged (orgCountsOfOwners), a failed page thrown in words rather than read as 0. Down by one: the joint signal's per-signal
+// ally read is gone; the funnel (decideOperationSignal) reads the links embedded in the operation's own row. Down by one: the
+// operation templates list reads at most OPERATION_TEMPLATES_CAP, its meta saying when it reached them. Down by five (UNFILTERED
+// -2, PARENT-EQ -1, IN-BOUNDED -2): the game catalogues' duplicate checks, the items' uses, and the ships' repair (its usage and
+// the entries without an id) are keyset-paged (lib/db/catalogueCounts.ts, lib/db/keysetRead.ts). Down by two (total 60 → 58,
+// UNFILTERED 10 → 8): who is linked to Discord reads the accounts and the orgs in pages.
+const MAX_UNCAPPED_TOTAL = 48;
 const MAX_UNCAPPED_BY_SHAPE: Record<Shape, number> = {
-    'UNFILTERED': 9,
+    'UNFILTERED': 7,
     'ORG-SCOPED': 6,
-    'PARENT-EQ': 11,
-    'IN-BOUNDED': 27,
+    'PARENT-EQ': 10,
+    'IN-BOUNDED': 25,
 };
 
 // ---------------------------------------------------------------------------

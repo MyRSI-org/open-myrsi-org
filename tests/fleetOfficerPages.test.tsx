@@ -75,6 +75,8 @@ const render = ((ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeo
     rtlRender(ui, { wrapper: ChipLinksProvider, ...options })) as typeof rtlRender;
 const { default: FleetManagerView } = await import('../components/views/fleet/FleetManagerView');
 
+// A Wednesday at noon, the clock alone (timers stay real): late on a Sunday a booking an hour from now is next week's.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 12, 0) });
 const now = Date.now();
 const DAY = 86_400_000;
 const at = (ms: number) => new Date(ms).toISOString();

@@ -92,6 +92,8 @@ const REGISTER = {
     privateByCapability: { status: 'ok', counts: {} },
 };
 const BERTHS = { berths: { status: 'ok', rows: [{ id: 7, name: 'Hangar A', platformLocationId: 11, site: { name: 'Area18', path: 'Area18' }, maxSize: 'large', capacity: 400, storageOnly: false, sortOrder: 10, occupants: 200, largestHeld: 'small' }] }, unplaced: { status: 'ok', count: 60 } };
+// A Wednesday at noon, the clock alone (timers stay real): late on a Sunday a booking an hour from now is next week's.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 12, 0) });
 const now = Date.now();
 const at = (ms: number) => new Date(ms).toISOString();
 const OP = '6f1d2c3b-aaaa-4bbb-8ccc-ddddeeeeff01';

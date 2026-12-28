@@ -38,6 +38,7 @@ import { log as baseLog } from '../log.js';
 import { serverKey, SET_ON_SERVER, withServerKeys } from '../installation.js';
 import { isSupportedGeminiModel } from '../geminiModels.js';
 import { quoteFilterValue } from '../pgrest.js';
+import { ascending, descending, idKey, KeysetReadFailed, readKeyset } from './keysetRead.js';
 import { isClaimableSubdomain, SUBDOMAIN_FORMAT } from '../subdomain.js';
 import { RenderableDenial, SecurityDenial, isOpaqueServerError, PlatformRefusal, refusedDenial, ApiKeyLookupFailed, ACTOR_UNKNOWN_WORDS } from '../errors.js';
 import { chamberLayoutsOf, chamberLayoutsToStore, type ChamberLayout } from '../governmentSwitch.js';
@@ -105,10 +106,12 @@ const PERMISSION_CATALOG_LIMIT = 1000;
 
 // Platform moderation ban lists (`platform_banned_subdomains`,
 // `platform_banned_discord_ids`). These are APPEND-ONLY — they grow with every
-// moderation action and are never pruned — so they get their own, larger cap.
+// moderation action and are never pruned — so they get their own, larger cap,
+// read in pages (readKeyset). The answer is the rows alone: at this many, the
+// pages say there may be more (LIST_CUT_AT, components/portal/admin/controls).
 // Enforcement is unaffected by the cap: both ban checks (checkSlugAvailability /
 // isDiscordIdBanned) are targeted `.eq()` lookups, not scans of these lists.
-const BAN_LIST_LIMIT = 1000;
+const BAN_LIST_LIMIT = 10_000;
 
 const DEFAULT_PUBLIC_PAGE_CONFIG = {
     enabled: false,
@@ -2160,16 +2163,24 @@ export async function checkSlugAvailability(slug: string, taker: SubdomainTaker 
 /** Said when a subdomain's ban list or its holder could not be read. */
 const SLUG_UNCHECKED_WORDS = 'The subdomain could not be checked. Try again in a few minutes.';
 
+/** The names no org can claim, by name (paged by id: the database and this process may order text differently). */
 export async function getBannedSubdomains() {
-    const { data, error } = await supabase
-        .from('platform_banned_subdomains')
-        .select('id, subdomain, reason, created_by, created_at')
-        .order('subdomain', { ascending: true })
-        // The ban CHECK is a targeted .eq() in checkSlugAvailability, so this cap
-        // only bounds the admin console view.
-        .limit(BAN_LIST_LIMIT);
-    handleSupabaseError({ error, message: 'Failed to get banned subdomains' });
-    return data || [];
+    const read = await readKeyset({
+        what: 'platform_banned_subdomains', cap: BAN_LIST_LIMIT, keyOf: (r: { id: number }) => idKey<number>(r), compare: ascending,
+        page: (after, size, withCount) => {
+            let q = supabase.from('platform_banned_subdomains')
+                .select('id, subdomain, reason, created_by, created_at', withCount ? { count: 'exact' } : undefined);
+            if (after !== null) q = q.gt('id', after);
+            return q.order('id', { ascending: true }).limit(size);
+        },
+    }).catch((e: unknown) => banListUnread(e, 'Failed to get banned subdomains'));
+    return read.rows.sort((a, b) => ascending(a.subdomain, b.subdomain));
+}
+
+/** A ban list that could not be read: our words to the caller, the code alone to the log. */
+function banListUnread(e: unknown, message: string): never {
+    log.error(message, { code: e instanceof KeysetReadFailed ? e.code ?? null : null });
+    throw new Error(message, { cause: e });
 }
 
 /** Said when an operator bans a subdomain that is already banned. */
@@ -2256,16 +2267,18 @@ export async function deleteBannedSubdomain(id: number) {
 // management actions run under isPlatformAdmin.
 // Mirrors the banned-subdomain helpers above.
 export async function getBannedDiscordIds() {
-    const { data, error } = await supabase
-        .from('platform_banned_discord_ids')
-        .select('id, discord_id, reason, created_by, created_at')
-        // Newest bans first, so the cap trims the oldest tail of the admin view
-        // rather than an arbitrary slice. Enforcement (isDiscordIdBanned) is a
-        // targeted .eq() lookup and is unaffected by this cap.
-        .order('created_at', { ascending: false })
-        .limit(BAN_LIST_LIMIT);
-    handleSupabaseError({ error, message: 'Failed to get banned Discord ids' });
-    return data || [];
+    // Newest bans first (the id is given in order), so the cap trims the oldest
+    // tail of the admin view rather than an arbitrary slice.
+    const read = await readKeyset({
+        what: 'platform_banned_discord_ids', cap: BAN_LIST_LIMIT, keyOf: (r: { id: number }) => idKey<number>(r), compare: descending,
+        page: (after, size, withCount) => {
+            let q = supabase.from('platform_banned_discord_ids')
+                .select('id, discord_id, reason, created_by, created_at', withCount ? { count: 'exact' } : undefined);
+            if (after !== null) q = q.lt('id', after);
+            return q.order('id', { ascending: false }).limit(size);
+        },
+    }).catch((e: unknown) => banListUnread(e, 'Failed to get banned Discord ids'));
+    return read.rows;
 }
 
 /** The sign-in's question. A read that failed throws: the caller refuses it as a fault to try again, never "not banned". */

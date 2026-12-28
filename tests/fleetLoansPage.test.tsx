@@ -125,7 +125,7 @@ describe('Maintenance › Loans', () => {
         // The facts, and the carried loan's "Not recorded" where nothing was recorded (never a blank).
         expect(within(card(L_CARRIED)).getAllByText('Not recorded')).toHaveLength(5);
         expect(within(card(L_LATE)).getByText(/Owner's handover note/)).toHaveAttribute('data-capture', 'classified');
-        expect(screen.getByTestId(`returned-${L_BACK}`)).toHaveTextContent('NOMADheld by BBBea BorrowNeeds work2026-12-22');
+        expect(screen.getByTestId(`returned-${L_BACK}`)).toHaveTextContent(`NOMADheld by BBBea BorrowNeeds work${at(now - 5 * DAY).slice(0, 10)}`);
     });
 
     it('the three acts on an issued loan, Add borrower and Mark returned on a carried one, for a holder of both permissions', async () => {

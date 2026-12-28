@@ -131,6 +131,9 @@
 
 /* The handle's margin: an editable body leaves a gutter on its left for the grip (BlockHandle.tsx). */
 .wk-editor-frame[data-editable] .wiki-editor-content { padding-left: 1.75rem; }
+/* A `blog` editor fills its column and its words keep the reading width (820 beside the gutter). Padding and not a width, so
+   a press on the empty side still lands in the words. */
+.wiki-editor[data-profile='blog'] > .wk-editor-frame[data-editable] .wiki-editor-content { padding-right: max(1.75rem, calc(100% - 820px - 1.75rem)); }
 .wk-handle { margin-top: 2px; }
 
 /* The handle's menu and the menus' rows. */
@@ -207,6 +210,11 @@
   .wk-bar { flex-flow: row wrap; padding-left: 0; }
   .wk-bar-row { display: contents; }
   .wk-bar-group::before { content: none; }
+}
+/* A column with the room holds every tool on one line; a narrower one still wraps to two. */
+@media (min-width: 1820px) {
+  .wk-bar { flex-flow: row wrap; column-gap: 11px; }
+  .wk-bar-row { flex: none; }
 }
 @media (max-width: 767px), (pointer: coarse) and (min-width: 1024px), (pointer: coarse) and (max-height: 500px) {
   .wk-bar {

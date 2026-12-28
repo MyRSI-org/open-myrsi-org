@@ -295,13 +295,17 @@ export async function sendMarketplaceNotice(organizationId: string | null | unde
 }
 
 /** Close one subject's open rows of the named owed types in `organizationId`, every inbox at once. Best-effort. */
-async function resolveOwed(organizationId: string | null | undefined, contractId: string, types: readonly OwedType[], resolvedBy: ResolvedBy): Promise<number> {
+const resolveOwed = async (organizationId: string | null | undefined, contractId: string, types: readonly OwedType[], resolvedBy: ResolvedBy): Promise<number> =>
+    (await tryResolveOwed(organizationId, contractId, types, resolvedBy)) ?? 0;
+
+/** As above; null where the rows could not be closed. */
+async function tryResolveOwed(organizationId: string | null | undefined, contractId: string, types: readonly OwedType[], resolvedBy: ResolvedBy): Promise<number | null> {
     if (!organizationId) return 0;
     try {
         return await resolveNotifications({ organizationId, source: MARKETPLACE_SOURCE, sourceId: contractId, resolvedBy, scope: 'group', types });
     } catch (err) {
         log.warn('a marketplace resolve failed', { organizationId, contractId, types, err });
-        return 0;
+        return null;
     }
 }
 
@@ -396,9 +400,16 @@ export async function noticeAccepted(c: NoticeContract, actor: NoticeActor, acto
  * took it down or hid it, or it expired (the clock). Every proposed contract on it, in the listing's org. Returns how
  * many rows closed.
  */
-export async function resolveListingOffers(listingOrgId: string, listingId: string, reason: 'listing_closed' | 'taken_down' | 'expired' | 'hidden'): Promise<number> {
-    if (!listingOrgId) throw new Error('resolveListingOffers: listingOrgId is required');
+export const resolveListingOffers = async (listingOrgId: string, listingId: string, reason: ListingOffersReason): Promise<number> =>
+    (await settleListingOffers(listingOrgId, listingId, reason)).closed;
+
+type ListingOffersReason = 'listing_closed' | 'taken_down' | 'expired' | 'hidden';
+
+/** The same, and whether every offer was reached (`whole`). Run again, it closes what is left. */
+export async function settleListingOffers(listingOrgId: string, listingId: string, reason: ListingOffersReason): Promise<{ closed: number; whole: boolean }> {
+    if (!listingOrgId) throw new Error('settleListingOffers: listingOrgId is required');
     let closed = 0;
+    let whole = true;
     let after: string | null = null;
     for (let page = 0; page < MAX_PAGES; page++) {
         let q = supabase.from('marketplace_contracts')
@@ -410,15 +421,19 @@ export async function resolveListingOffers(listingOrgId: string, listingId: stri
         const { data, error } = await q.order('id', { ascending: true }).limit(CONTRACT_PAGE);
         if (error) {
             log.warn("marketplace: a listing's offers could not be read; their rows stay open", { organizationId: listingOrgId, listingId, code: error.code });
-            return closed;
+            return { closed, whole: false };
         }
         const rows = (data ?? []) as Array<{ id: string }>;
-        for (const r of rows) closed += await resolveOwed(listingOrgId, r.id, [OFFER_TYPE], system(reason));
-        if (rows.length < CONTRACT_PAGE) return closed;
+        for (const r of rows) {
+            const n = await tryResolveOwed(listingOrgId, r.id, [OFFER_TYPE], system(reason));
+            if (n === null) whole = false;
+            else closed += n;
+        }
+        if (rows.length < CONTRACT_PAGE) return { closed, whole };
         after = rows[rows.length - 1].id;
     }
     log.warn("marketplace: a listing's offers were not all read", { organizationId: listingOrgId, listingId });
-    return closed;
+    return { closed, whole: false };
 }
 
 /**

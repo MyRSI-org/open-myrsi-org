@@ -102,6 +102,49 @@ describe('every terminal state needs words, asked before anything is read', () =
     });
 });
 
+describe('a decision whose listing was not changed: the same one again finishes it', () => {
+    /** The first update of the listings fails; every later one goes through. */
+    const failOnce = () => {
+        const client = h.db.client as unknown as { from: (t: string) => Record<string, unknown> };
+        const from = client.from;
+        client.from = (t) => {
+            const q = from(t);
+            if (t !== 'marketplace_listings') return q;
+            q.update = () => {
+                client.from = from;
+                const answered = Promise.resolve({ data: null, error: { code: '57014', message: 'timeout' } });
+                const failed: object = new Proxy({}, { get: (_o, k) => (k === 'then' ? answered.then.bind(answered) : () => failed) });
+                return failed;
+            };
+            return q;
+        };
+    };
+    const told = (id: number) => N.toldIn(h.db, 'marketplace_report_decided', ORG_A, `report:${id}`);
+
+    it.each([
+        ['leave_up', undefined, { status: 'active', review_hidden_at: null }],
+        ['fix', R.CATEGORY_LIVE, { status: 'active', review_hidden_at: null, category_id: R.CATEGORY_LIVE }],
+        ['take_down', undefined, { status: 'closed', moderation_closed_at: expect.any(String) }],
+    ] as const)('%s: only the same member, in the same words, and the reporter hears once', async (decision, categoryId, stands) => {
+        const id = await fileOn(L_MEMBER_A);
+        await mod.putUnderReview({ reportId: id }, DESK);
+        const decide = (words: string = WORDS, actor = DESK) => mod.decideReport({ reportId: id, decision, words, categoryId }, actor);
+        failOnce();
+        await expect(decide()).rejects.toThrow();
+        expect(listing(L_MEMBER_A)).toMatchObject({ status: 'active', review_hidden_at: expect.any(String) });
+        await expect(decide('Other words.')).rejects.toMatchObject({ clientCode: 'REPORT_DECIDED' });
+        R.report(h.db, id).decided_by_user_id = A_HOLDER_2;
+        await expect(decide()).rejects.toMatchObject({ clientCode: 'REPORT_DECIDED' });
+        R.report(h.db, id).decided_by_user_id = A_DESK;
+        expect(listing(L_MEMBER_A).review_hidden_at).toBeTruthy();
+        expect(await decide()).toMatchObject({ reportId: id, decision });
+        expect(listing(L_MEMBER_A)).toMatchObject(stands);
+        expect(told(id)).toEqual([A_HOLDER_1]);
+        // Nothing of it is left: the next one is a second decision.
+        await expect(decide()).rejects.toMatchObject({ clientCode: 'REPORT_DECIDED' });
+    });
+});
+
 describe('the reporter reads the words', () => {
     it('told in their own org (never the decider), and their reports carry the outcome in the decider\'s words', async () => {
         const id = await fileOn(L_MEMBER_A, A_HOLDER_1);

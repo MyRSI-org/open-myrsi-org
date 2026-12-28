@@ -140,7 +140,7 @@ describe('the timeline\'s rows', () => {
         expect(nodes(rows).filter((n) => n.current)).toHaveLength(1);
         expect(nodes(rows).every((n) => !n.isNew)).toBe(true);
         expect(rows.some((r) => r.kind === 'marker')).toBe(false);
-        // Beside 16.1.0 (Current) 16.0 holds ten patches: the oldest seven fold into one row.
+        // Beside 16.1.1 (Current) 16.0 holds ten patches: the oldest seven fold into one row.
         expect(rows.filter((r) => r.kind === 'fold').map((r) => (r.kind === 'fold' ? r.nodes.map((n) => n.version) : []))).toEqual([['16.0.7', '16.0.6', '16.0.5', '16.0.4', '16.0.3', '16.0.2', '16.0.1']]);
         expect(nodes(rows).map((n) => n.total)).toEqual(RELEASES.map((r) => r.lines.length));
     });
@@ -185,8 +185,8 @@ describe('the timeline\'s rows', () => {
             ['16.0.8', '16.0.7', '16.0.6', '16.0.5', '16.0.4', 'marker 16.0.3', '16.0.3', 'fold 16.0.2,16.0.1', '16.0.0'],
         );
         expect(shape(timelineNodes(input({ releases: railOf(MANY), dividerAbove: '16.0.2', lastRead: '16.0.2' }))).some((s) => s.startsWith('fold'))).toBe(false);
-        // Today (16.1.0 Current) 16.0.7 to 16.0.1 fold, and nothing folds while the reader last read 16.0.2.
-        expect(shape(timelineNodes(input())).slice(0, 6)).toEqual(['16.1.0', '16.0.10', '16.0.9', '16.0.8', 'fold 16.0.7,16.0.6,16.0.5,16.0.4,16.0.3,16.0.2,16.0.1', '16.0.0']);
+        // Today (16.1.1 Current) 16.0.7 to 16.0.1 fold, and nothing folds while the reader last read 16.0.2.
+        expect(shape(timelineNodes(input())).slice(0, 7)).toEqual(['16.1.1', '16.1.0', '16.0.10', '16.0.9', '16.0.8', 'fold 16.0.7,16.0.6,16.0.5,16.0.4,16.0.3,16.0.2,16.0.1', '16.0.0']);
         expect(timelineNodes(input({ dividerAbove: '16.0.2', lastRead: '16.0.2' })).some((r) => r.kind === 'fold')).toBe(false);
     });
 });

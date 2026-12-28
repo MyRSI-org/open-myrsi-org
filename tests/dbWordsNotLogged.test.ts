@@ -49,8 +49,11 @@ vi.mock('../lib/supabaseServer.js', async () => {
     };
     const shipsFrom = (table: string) => {
         let verb = 'select';
+        /** A keyset page's cursor: the rows after it. */
+        let after = 0;
         const b: Record<string, unknown> = {};
-        for (const m of ['select', 'in', 'eq', 'is', 'not', 'order', 'limit', 'range', 'lte', 'or', 'gte', 'gt', 'lt', 'neq']) b[m] = () => b;
+        b.gt = (col: string, v: unknown) => { if (col === 'id' && typeof v === 'number') after = v; return b; };
+        for (const m of ['select', 'in', 'eq', 'is', 'not', 'order', 'limit', 'range', 'lte', 'or', 'gte', 'lt', 'neq']) b[m] = () => b;
         b.maybeSingle = () => new Promise((res, rej) => { (b.then as (a: unknown, c: unknown) => unknown)(res, rej); });
         b.single = b.maybeSingle;
         b.upsert = () => { verb = 'upsert'; return b; };
@@ -69,7 +72,7 @@ vi.mock('../lib/supabaseServer.js', async () => {
                 return Promise.resolve({ data: null, error: { code: '23505', message: DB_WORDS[0], details: DB_WORDS[1], hint: DB_WORDS[2] } }).then(res, rej);
             }
             // A delete answers its RETURNING rows.
-            return Promise.resolve({ data: verb === 'select' || verb === 'delete' ? rows[table] ?? [] : null, error: null }).then(res, rej);
+            return Promise.resolve({ data: verb === 'select' || verb === 'delete' ? (rows[table] ?? []).filter((r) => Number(r.id) > after) : null, error: null }).then(res, rej);
         };
         return b;
     };

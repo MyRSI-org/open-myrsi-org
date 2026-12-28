@@ -80,6 +80,14 @@ const release = (
  * nothing here is not listed. `tests/openChangelog.test.ts` holds the wording.
  */
 export const RELEASES: readonly Release[] = Object.freeze([
+    release("16.1.1", "Roster and catalogue fixes", "2026-12-28", [
+        line({ key: "open-roster-survives-a-bad-role", type: "fixed", module: null, permission: null, link: null,
+            lead: "The roster loads when a member has an invalid role.",
+            body: "One such member used to hide everyone. They now show with no permissions until an admin sets their role." }),
+        line({ key: "open-catalogue-follows-game-updates", type: "fixed", module: "quartermaster", permission: "qm:view", link: { to: "quartermaster", label: "Open the Quartermaster" },
+            lead: "The item catalogue keeps up with game updates.",
+            body: "Items that changed in a patch had stopped updating. Stock you hold on them is unchanged." }),
+    ]),
     release("16.1.0", "Connected", "2026-12-28", [
         line({ key: "open-allies-on-myrsi", type: "added", module: "alliances", permission: "alliance:view", link: { to: "alliances", label: "Open Alliances" },
             lead: "Ally with orgs on myrsi.org.",

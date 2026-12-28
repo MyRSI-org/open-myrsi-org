@@ -5,10 +5,11 @@ import { SecurityDenial, RenderableDenial, refusedDenial } from '../errors.js';
 import { assertWroteRow, auditId, recordGoneDenial } from './recordGone.js';
 import { assertPlatformWroteRow } from './platformRecordGone.js';
 import { countExactly, readExactly } from './exactReads.js';
+import { checkedCount, usesByEntry, wholeCatalogue } from './catalogueCounts.js';
 import { readKeyset, descending, idKey, KeysetReadFailed, type KeysetPageAnswer } from './keysetRead.js';
 import { scalarMediaForStorage, signScalarMedia, signScalarMediaOne } from '../orgMediaScalar.js';
 import { sanitizePublicLinkUrl } from '../linkUrl.js';
-import { requireUuid, sanitizeOrSearchTerm, escapeLikePattern } from '../pgrest.js';
+import { requireUuid, sanitizeOrSearchTerm, escapeLikePattern, listSearchOf } from '../pgrest.js';
 import { STOCK_SEARCH_READ_MAX, stockItemsOf, stockSearchRows, type StockItem, type StockLine } from '../logistics/stockItems.js';
 import { provenanceCsvRow } from '../provenance.js';
 import { log as baseLog } from '../log.js';
@@ -2463,10 +2464,10 @@ export async function updatePlatformItemCategory(id: number, patch: Record<strin
 }
 
 export async function deletePlatformItemCategory(id: number) {
-    const { count } = await supabase.from('quartermaster_catalog')
+    const count = await checkedCount(supabase.from('quartermaster_catalog')
         .select('id', { count: 'exact', head: true })
-        .eq('platform_category_id', id);
-    if (count && count > 0) {
+        .eq('platform_category_id', id), "Couldn't count the items in this category. Nothing was deleted.");
+    if (count > 0) {
         throw new Error(`Cannot delete: ${count} item row(s) reference this category. Reassign first.`);
     }
     const { data: gone, error } = await supabase.from('quartermaster_platform_categories')
@@ -2485,19 +2486,21 @@ export interface ListPlatformItemsOptions {
     offset?: number;
 }
 
+/** What the platform items' search box looks in, for the list and its count. */
+const ITEM_SEARCH_COLS = ['name', 'subcategory', 'company_name'] as const;
+
 /**
  * Paginated, filtered server-side read for the admin item catalog. Replaces
  * the eager bulk fetch — typical egress drops from ~5MB (5600 rows) to ~50 KB
  * (50 rows) per visit.
  */
 export async function getPlatformItemCatalog(opts: ListPlatformItemsOptions = {}): Promise<QmPlatformItem[]> {
+    const search = listSearchOf(opts.search, ITEM_SEARCH_COLS);
+    if (search.rows === 'none') return [];
     const limit = Math.min(Math.max(opts.limit ?? 50, 1), 500);
     const offset = Math.max(opts.offset ?? 0, 0);
     let qb = supabase.from('quartermaster_catalog').select('id, slug, name, category, subcategory, attributes, thumbnail_url, wiki_url, external_uuid, external_id, is_vehicle_item, is_commodity, is_harvestable, screenshot_url, store_url, company_name, vehicle_name, quality, size_label, color, color2, game_version, platform_category_id, last_synced_at, created_at, updated_at').eq('source', 'platform');
-    const safe = sanitizeOrSearchTerm(opts.search);
-    if (safe) {
-        qb = qb.or(`name.ilike.%${safe}%,subcategory.ilike.%${safe}%,company_name.ilike.%${safe}%`);
-    }
+    if (search.rows === 'matching') qb = qb.or(search.or);
     if (opts.platformCategoryId != null) qb = qb.eq('platform_category_id', opts.platformCategoryId);
     if (opts.hideVehicleItems) qb = qb.eq('is_vehicle_item', false);
     qb = qb.order('name', { ascending: true }).range(offset, offset + limit - 1);
@@ -2507,23 +2510,20 @@ export async function getPlatformItemCatalog(opts: ListPlatformItemsOptions = {}
     return (data || []).map(toQmPlatformItem);
 }
 
-/**
- * Paginated read with usage counts for the visible page only. Avoids the
- * old "pull all 5600 + all inventory" pattern; usage is now resolved per
- * visible row via a single IN-list count query.
- */
+/** One page of the items, each with how many inventory rows name it in every org: exact, or the read throws. */
 export async function getPlatformItemCatalogWithUsage(opts: ListPlatformItemsOptions = {}): Promise<QmPlatformItemWithUsage[]> {
     const items = await getPlatformItemCatalog(opts);
     if (!items.length) return [];
     const ids = items.map((i) => i.id);
-    const { data: usageRows } = await supabase.from('quartermaster_inventory')
-        .select('catalog_id')
-        .in('catalog_id', ids);
-    const usageMap = new Map<number, number>();
-    for (const row of (usageRows || [])) {
-        if (row.catalog_id == null) continue;
-        usageMap.set(row.catalog_id, (usageMap.get(row.catalog_id) || 0) + 1);
-    }
+    const usageMap = await usesByEntry<{ id: number; catalog_id: number | null }>({
+        what: 'quartermaster_inventory item usage', words: "Couldn't count the inventory using these items.", ids, entryOf: (r) => r.catalog_id,
+        page: (after, size, withCount) => {
+            let q = supabase.from('quartermaster_inventory').select('id, catalog_id', withCount ? { count: 'exact' } : undefined).in('catalog_id', ids);
+            if (after !== null) q = q.gt('id', after);
+            return q.order('id', { ascending: true }).limit(size);
+        },
+        countOne: (id) => supabase.from('quartermaster_inventory').select('id', { count: 'exact', head: true }).eq('catalog_id', id),
+    });
     return items.map((i) => ({ ...i, usageCount: usageMap.get(i.id) || 0 }));
 }
 
@@ -2532,17 +2532,17 @@ export async function getPlatformItemCatalogWithUsage(opts: ListPlatformItemsOpt
  * function; uses count-only query so no row payload is sent over the wire.
  */
 export async function getPlatformItemCatalogCount(opts: ListPlatformItemsOptions = {}): Promise<number> {
+    const search = listSearchOf(opts.search, ITEM_SEARCH_COLS);
+    if (search.rows === 'none') return 0;
     let qb = supabase.from('quartermaster_catalog').select('id', { count: 'exact', head: true }).eq('source', 'platform');
-    const safe = sanitizeOrSearchTerm(opts.search);
-    if (safe) {
-        qb = qb.or(`name.ilike.%${safe}%,subcategory.ilike.%${safe}%,company_name.ilike.%${safe}%`);
-    }
+    if (search.rows === 'matching') qb = qb.or(search.or);
     if (opts.platformCategoryId != null) qb = qb.eq('platform_category_id', opts.platformCategoryId);
     if (opts.hideVehicleItems) qb = qb.eq('is_vehicle_item', false);
     const { count, error } = await qb;
     if (error && error.code === '42P01') return 0;
     handleSupabaseError({ error, message: 'Failed to count platform items' });
-    return count ?? 0;
+    if (typeof count !== 'number') throw new Error("Couldn't count the items. Try again.");
+    return count;
 }
 
 // ---------------------------------------------------------------------------
@@ -2736,6 +2736,54 @@ async function loadPlatformCategoryFkLookup(): Promise<Map<number, number>> {
 }
 
 /**
+ * One row per uuid, the last one UEX listed (what two upserts would leave). UEX lists some uuids under two ids, and one
+ * statement cannot write a row twice (21000), so one pair failed its whole batch and spent the per-row budget.
+ */
+function oneRowPerUuid(rows: Record<string, unknown>[], names: string[]): { rows: Record<string, unknown>[]; names: string[] } {
+    const lastAt = new Map<unknown, number>();
+    rows.forEach((row, i) => lastAt.set(row.external_uuid, i));
+    const keep = rows.map((row, i) => lastAt.get(row.external_uuid) === i);
+    return { rows: rows.filter((_, i) => keep[i]), names: names.filter((_, i) => keep[i]) };
+}
+
+/**
+ * A game update gives an item a new uuid under the same UEX id. The upsert keys on the uuid, so it would insert a second row
+ * and be refused on external_id (23505) at every sync. The row held under that id takes the new uuid first: the same row, so
+ * an org's stock lines on it stay. A failed read or write changes nothing, and the upsert reports the row as it did.
+ */
+async function adoptChangedUuids(rows: ReadonlyArray<Record<string, unknown>>): Promise<number> {
+    const uuidOf = new Map<number, string>();
+    for (const row of rows) {
+        if (typeof row.external_id === 'number' && typeof row.external_uuid === 'string') uuidOf.set(row.external_id, row.external_uuid);
+    }
+    const externalIds = [...uuidOf.keys()];
+    let adopted = 0;
+    for (let i = 0; i < externalIds.length; i += 100) {
+        const ids = externalIds.slice(i, i + 100);
+        const { data, error } = await supabase.from('quartermaster_catalog')
+            .select('id, external_id, external_uuid')
+            .eq('source', 'platform')
+            .in('external_id', ids)
+            .limit(ids.length);
+        if (error) {
+            log.warn('uex changed uuids not read', { code: error.code });
+            continue;
+        }
+        for (const held of data ?? []) {
+            const uuid = held.external_id === null ? undefined : uuidOf.get(held.external_id);
+            if (!uuid || held.external_uuid === uuid) continue;
+            const { error: moveError } = await supabase.from('quartermaster_catalog')
+                .update({ external_uuid: uuid })
+                .eq('id', held.id)
+                .eq('source', 'platform');
+            if (moveError) log.warn('uex changed uuid not taken', { externalId: held.external_id, code: moveError.code });
+            else adopted++;
+        }
+    }
+    return adopted;
+}
+
+/**
  * Sync ONE chunk of the UEX item catalog. Call with no cursor to start (which
  * also upserts the category table), then keep passing the returned
  * `nextCursorCategoryId` until `done`. Per-category fetch errors are captured,
@@ -2785,8 +2833,8 @@ export async function syncPlatformItemCatalog(
     }
 
     const fetchErrors: ItemCatalogSyncChunkResult['fetchErrors'] = [];
-    const rowsToWrite: Record<string, unknown>[] = [];
-    const rowOriginalNames: string[] = [];
+    const fetchedRows: Record<string, unknown>[] = [];
+    const fetchedNames: string[] = [];
     let itemsSkipped = 0;
 
     for (const cat of chunk) {
@@ -2795,8 +2843,8 @@ export async function syncPlatformItemCatalog(
             for (const item of batch) {
                 const row = mapUexItemToQmRow(item, catFkLookup);
                 if (!row) { itemsSkipped++; continue; }
-                rowsToWrite.push(row);
-                rowOriginalNames.push(item.name || '?');
+                fetchedRows.push(row);
+                fetchedNames.push(item.name || '?');
             }
         } catch (e: unknown) {
             // Our words, never the catalogue service's (or the network's): the status our own helper put in its words, if any.
@@ -2807,6 +2855,10 @@ export async function syncPlatformItemCatalog(
             log.warn('item category fetch failed', { categoryId: cat.id, status: Number.isFinite(status) ? status : null, code });
         }
     }
+
+    const { rows: rowsToWrite, names: rowOriginalNames } = oneRowPerUuid(fetchedRows, fetchedNames);
+    itemsSkipped += fetchedRows.length - rowsToWrite.length;
+    const uuidsChanged = await adoptChangedUuids(rowsToWrite);
 
     // Batched upserts — a chunk is still ~1-2k rows, too many for single round-trips.
     const ITEM_BATCH_SIZE = 100;
@@ -2864,7 +2916,7 @@ export async function syncPlatformItemCatalog(
         });
     }
     log.info('uex item sync chunk done', {
-        ...progress, itemsSynced, itemsSkipped, itemErrors, itemsUnattempted,
+        ...progress, itemsSynced, itemsSkipped, itemErrors, itemsUnattempted, uuidsChanged,
         categoriesInserted, categoriesUpdated, categoryErrors, categoryFetchErrors: fetchErrors.length,
     });
     return {
@@ -2978,10 +3030,10 @@ export async function deletePlatformItem(id: number) {
     if (levels > 0) {
         throw new Error(`Cannot delete: ${levels} stock level(s) name this item. Use merge to move them first.`);
     }
-    const { count } = await supabase.from('quartermaster_inventory')
+    const count = await checkedCount(supabase.from('quartermaster_inventory')
         .select('id', { count: 'exact', head: true })
-        .eq('catalog_id', id);
-    if (count && count > 0) {
+        .eq('catalog_id', id), "Couldn't count the inventory using this item. Nothing was deleted.");
+    if (count > 0) {
         throw new Error(`Cannot delete: ${count} inventory row(s) reference this item. Use merge to reassign them first.`);
     }
     // Every org's open supply asks on it close first (their key CASCADEs), or the delete stops.
@@ -3054,11 +3106,14 @@ async function moveLevelsForMerge(keepId: number, deleteId: number): Promise<voi
 export async function repairPlatformItemCatalogDuplicates() {
     // Same as commodities: external_uuid is UNIQUE so true UEX dupes can't
     // exist. Report rows sharing slug/name as informational only.
-    const { data } = await supabase.from('quartermaster_catalog')
-        .select('id, slug, name, external_uuid')
-        .eq('source', 'platform');
+    const rows = await wholeCatalogue<{ id: number; slug: string; name: string; external_uuid: string | null }>('quartermaster_catalog duplicate check',
+        (after, size, withCount) => {
+            let q = supabase.from('quartermaster_catalog').select('id, slug, name, external_uuid', withCount ? { count: 'exact' } : undefined).eq('source', 'platform');
+            if (after !== null) q = q.gt('id', after);
+            return q.order('id', { ascending: true }).limit(size);
+        });
     const bySlug = new Map<string, Array<{ id: number; name: string; external_uuid: string | null }>>();
-    for (const r of (data || [])) {
+    for (const r of rows) {
         if (!bySlug.has(r.slug)) bySlug.set(r.slug, []);
         bySlug.get(r.slug)!.push({ id: r.id, name: r.name, external_uuid: r.external_uuid });
     }

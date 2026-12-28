@@ -169,6 +169,8 @@ export interface RowTableProps<T> extends Omit<React.HTMLAttributes<HTMLDivEleme
      * absent, the head row is drawn at every width.
      */
     headFrom?: ColumnBand;
+    /** `raised`: the head row on the lighter band and the height of the operator's own tables. */
+    headTone?: 'band' | 'raised';
     /**
      * The viewer's date/time prefs, handed to the withheld row's date column so it prints in
      * the same zone and format as the caller's own cells. Without it the one field Intel's
@@ -584,6 +586,7 @@ export default function RowTable<T>({
     onWithheldClick,
     groupRow,
     headFrom,
+    headTone = 'band',
     prefs,
     frame = 'card',
     selectedTone = 'quiet',
@@ -671,7 +674,7 @@ export default function RowTable<T>({
                     <div role="rowgroup" className={headFrom ? HIDE_CELL[headFrom] : undefined} data-head-from={headFrom}>
                         <div
                             role="row"
-                            className={cx('grid items-center gap-3 px-[18px] py-[9px] bg-ground-2 border-b border-line max-sm:gap-y-0', FLOOR)}
+                            className={cx('grid items-center gap-3 px-[18px] border-b border-line max-sm:gap-y-0', headTone === 'raised' ? 'bg-panel-2 py-[13px]' : 'bg-ground-2 py-[9px]', FLOOR)}
                             style={{ gridTemplateColumns: GRID_TEMPLATE }}
                         >
                             {chevron && <div role="columnheader" aria-label="Expand" className={PHONE_EXPAND_LANE} />}

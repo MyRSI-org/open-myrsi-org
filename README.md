@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-16.1.0--open-0b62c4?style=flat-square" alt="Version 16.1.0-open">
+  <img src="https://img.shields.io/badge/version-16.1.1--open-0b62c4?style=flat-square" alt="Version 16.1.1-open">
   <img src="https://img.shields.io/badge/Node-%E2%89%A524.22.3-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node 24.22.3 or newer">
   <img src="https://img.shields.io/badge/Supabase-Postgres-3ecf8e?style=flat-square&logo=supabase&logoColor=white" alt="Supabase">
   <img src="https://img.shields.io/badge/license-Noncommercial-f59e0b?style=flat-square" alt="Noncommercial license">

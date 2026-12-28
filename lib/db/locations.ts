@@ -22,7 +22,9 @@
 // =============================================================================
 
 import { supabase, handleSupabaseError } from './common.js';
-import { sanitizeOrSearchTerm } from '../pgrest.js';
+import { listSearchOf } from '../pgrest.js';
+import { PlatformRefusal } from '../errors.js';
+import { checkedCount } from './catalogueCounts.js';
 import { toPlatformLocation } from './mappers.js';
 import {
     fetchUexStarSystems, fetchUexOrbits, fetchUexPlanets, fetchUexMoons,
@@ -63,6 +65,9 @@ export interface ListLocationsOptions {
     offset?: number;
 }
 
+/** What a location's search box looks in. */
+const LOCATION_SEARCH_COLS = ['name', 'path', 'nickname'] as const;
+
 /**
  * Paginated listing for the admin tab. Defaults exclude internal scaffolding
  * (orbits) and admin-hidden rows so the UI is clean by default; flip the
@@ -71,6 +76,8 @@ export interface ListLocationsOptions {
 export async function getPlatformLocations(opts: ListLocationsOptions = {}): Promise<PlatformLocation[]> {
     const limit = Math.min(Math.max(opts.limit ?? 200, 1), 2000);
     const offset = Math.max(opts.offset ?? 0, 0);
+    const search = listSearchOf(opts.search, LOCATION_SEARCH_COLS);
+    if (search.rows === 'none') return [];
 
     let qb = supabase.from('platform_locations').select(PLATFORM_LOCATION_COLS);
     if (opts.kind) qb = qb.eq('kind', opts.kind);
@@ -78,10 +85,7 @@ export async function getPlatformLocations(opts: ListLocationsOptions = {}): Pro
     if (!opts.includeInternal) qb = qb.eq('is_internal', false);
     if (!opts.includeHidden) qb = qb.eq('is_hidden', false);
     if (!opts.includeDecommissioned) qb = qb.or('is_decommissioned.is.null,is_decommissioned.eq.false');
-    const safe = sanitizeOrSearchTerm(opts.search);
-    if (safe) {
-        qb = qb.or(`name.ilike.%${safe}%,path.ilike.%${safe}%,nickname.ilike.%${safe}%`);
-    }
+    if (search.rows === 'matching') qb = qb.or(search.or);
     qb = qb.order('kind').order('name').range(offset, offset + limit - 1);
 
     const { data, error } = await qb;
@@ -101,9 +105,11 @@ export async function getPlatformLocationCount(): Promise<{ total: number; perKi
         const { count, error } = await supabase.from('platform_locations')
             .select('id', { count: 'exact', head: true })
             .eq('kind', kind);
+        // 0 is a kind with none (or a table not there yet). A count that failed, or came with no number, is never 0.
         if (error && error.code === '42P01') return [kind, 0] as const;
-        if (error) return [kind, 0] as const;
-        return [kind, count ?? 0] as const;
+        handleSupabaseError({ error, message: "Couldn't count the locations. Try again." });
+        if (typeof count !== 'number') throw new Error("Couldn't count the locations. Try again.");
+        return [kind, count] as const;
     }));
     const perKind: Record<string, number> = {};
     let total = 0;
@@ -123,14 +129,14 @@ export async function searchPlatformLocations(
     { query, kind, starSystemId, limit = 50 }:
     { query: string; kind?: PlatformLocationKind; starSystemId?: number; limit?: number },
 ): Promise<PlatformLocation[]> {
-    const safe = sanitizeOrSearchTerm(query);
-    if (!safe) return [];
+    const search = listSearchOf(query, LOCATION_SEARCH_COLS);
+    if (search.rows !== 'matching') return [];
     const cap = Math.min(Math.max(limit, 1), 200);
 
     let qb = supabase.from('platform_locations').select(PLATFORM_LOCATION_COLS)
         .eq('is_internal', false)
         .eq('is_hidden', false)
-        .or(`name.ilike.%${safe}%,path.ilike.%${safe}%,nickname.ilike.%${safe}%`);
+        .or(search.or);
     if (kind) qb = qb.eq('kind', kind);
     if (starSystemId) qb = qb.eq('star_system_id', starSystemId);
     qb = qb.order('name').limit(cap);
@@ -182,25 +188,21 @@ export async function updatePlatformLocation(id: number, patch: Partial<Tables<'
  */
 export async function deletePlatformLocation(id: number) {
     assertLocationId(id);
-    const { count, error: countErr } = await supabase.from('platform_locations')
+    const count = await checkedCount(supabase.from('platform_locations')
         .select('id', { count: 'exact', head: true })
-        .eq('parent_id', id);
-    handleSupabaseError({ error: countErr, message: 'Failed to check children before delete' });
-    if (count && count > 0) {
+        .eq('parent_id', id), "Couldn't count the locations inside this one. Nothing was deleted.");
+    if (count > 0) {
         throw new Error(`Cannot delete: ${count} child row(s) reference this location. Delete or repoint them first.`);
     }
-    const [direct, inside] = await Promise.all([
-        supabase.from('quartermaster_locations')
+    const uncounted = "Couldn't count the org places using this location. Nothing was deleted.";
+    const [pinned, pinnedInside] = await Promise.all([
+        checkedCount(supabase.from('quartermaster_locations')
             .select('id', { count: 'exact', head: true })
-            .eq('platform_location_id', id),
-        supabase.from('quartermaster_locations')
+            .eq('platform_location_id', id), uncounted),
+        checkedCount(supabase.from('quartermaster_locations')
             .select('id, pin:platform_locations!inner(star_system_id)', { count: 'exact', head: true })
-            .eq('pin.star_system_id', id),
+            .eq('pin.star_system_id', id), uncounted),
     ]);
-    handleSupabaseError({ error: direct.error, message: 'Failed to check org places before delete' });
-    handleSupabaseError({ error: inside.error, message: 'Failed to check org places before delete' });
-    const pinned = direct.count ?? 0;
-    const pinnedInside = inside.count ?? 0;
     if (pinned > 0) {
         throw new Error(`Cannot delete: ${pinned} org ${pinned === 1 ? 'place is' : 'places are'} pinned to this location.`);
     }
@@ -208,6 +210,8 @@ export async function deletePlatformLocation(id: number) {
         throw new Error(`Cannot delete: ${pinnedInside} org ${pinnedInside === 1 ? 'place is' : 'places are'} pinned to a location inside this system.`);
     }
     const { data: gone, error } = await supabase.from('platform_locations').delete().eq('id', id).select('id');
+    // A ship, an intelligence record or a listing names it (each key ON DELETE RESTRICT).
+    if (error?.code === '23503') throw new PlatformRefusal('Something still uses this location.', { httpStatus: 409, clientCode: 'LOCATION_IN_USE' });
     handleSupabaseError({ error, message: 'Failed to delete platform location' });
     assertPlatformWroteRow(gone);
 }
@@ -391,7 +395,7 @@ function resolveParent(
  * Walk the parent chain to compute a "Stanton > Crusader > Yela > GrimHEX"
  * style path for every row. Updates rows in batches.
  */
-async function recomputePaths(): Promise<{ updated: number }> {
+async function recomputePaths(): Promise<{ updated: number; errors: number }> {
     // Pull every row's id, name, parent_id into memory (small — ~3-5k rows).
     const all: Array<{ id: number; name: string; parent_id: number | null }> = [];
     for (let offset = 0; ; offset += PAGE_SIZE) {
@@ -424,6 +428,7 @@ async function recomputePaths(): Promise<{ updated: number }> {
     // Update in batches of 100 — Supabase doesn't have a great bulk-update,
     // so we do per-row patches but parallelise within each batch.
     let updated = 0;
+    let errors = 0;
     for (let i = 0; i < all.length; i += BATCH_SIZE) {
         const batch = all.slice(i, i + BATCH_SIZE);
         await Promise.all(batch.map(async (r) => {
@@ -431,16 +436,24 @@ async function recomputePaths(): Promise<{ updated: number }> {
             const { error } = await supabase.from('platform_locations')
                 .update({ path })
                 .eq('id', r.id);
-            if (!error) updated++;
+            if (error) {
+                errors++;
+                if (errors <= 5) log.warn('uex sync: a location path was not saved', { locationId: r.id, code: error.code });
+            } else updated++;
         }));
     }
-    return { updated };
+    return { updated, errors };
 }
 
 export interface SyncLocationsResult {
     durationMs: number;
     perKind: Record<PlatformLocationKind, KindSyncResult>;
     pathsUpdated: number;
+    /** Paths that were not saved. */
+    pathErrors: number;
+    /** Star systems whose own system id was not saved. */
+    systemErrors: number;
+    /** Every row, path and system id that was not saved. */
     totalErrors: number;
 }
 
@@ -500,10 +513,15 @@ export async function syncPlatformLocations(): Promise<SyncLocationsResult> {
 
     // Star_systems need their own star_system_id pointing at themselves so
     // every later "lookup the system db id" call works uniformly.
+    let systemErrors = 0;
     {
         const sysRows = Array.from(lookup.values()).filter((r) => r.kind === 'star_system');
         await Promise.all(sysRows.map(async (r) => {
-            await supabase.from('platform_locations').update({ star_system_id: r.id }).eq('id', r.id);
+            const { error } = await supabase.from('platform_locations').update({ star_system_id: r.id }).eq('id', r.id);
+            if (error) {
+                systemErrors++;
+                log.warn('uex sync: a star system id was not saved', { locationId: r.id, code: error.code });
+            }
         }));
     }
 
@@ -731,11 +749,11 @@ export async function syncPlatformLocations(): Promise<SyncLocationsResult> {
     }
 
     // --- Pass 9: recompute denormalised paths ---
-    const { updated: pathsUpdated } = await recomputePaths();
+    const { updated: pathsUpdated, errors: pathErrors } = await recomputePaths();
 
-    const totalErrors = Object.values(perKind).reduce((sum, k) => sum + k.errors, 0);
+    const totalErrors = Object.values(perKind).reduce((sum, k) => sum + k.errors, 0) + pathErrors + systemErrors;
     const durationMs = Date.now() - start;
-    log.info('uex sync: locations done', { durationMs, pathsUpdated, totalErrors });
+    log.info('uex sync: locations done', { durationMs, pathsUpdated, pathErrors, systemErrors, totalErrors });
 
-    return { durationMs, perKind, pathsUpdated, totalErrors };
+    return { durationMs, perKind, pathsUpdated, pathErrors, systemErrors, totalErrors };
 }

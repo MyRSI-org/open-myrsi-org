@@ -468,6 +468,13 @@ describe('how it is worked', () => {
         expect(drawn).toBeGreaterThan(before);
     });
 
+    it('a post\'s editor fills its column and its words keep the reading width, by padding, so a press beside them still lands', () => {
+        const css = postcss.parse(readFileSync(path.resolve(import.meta.dirname, '../styles/wiki.css'), 'utf8'));
+        const held: Record<string, string> = {};
+        css.walkRules((r) => { if (r.selector.includes("[data-profile='blog'] > .wk-editor-frame[data-editable] .wiki-editor-content")) r.walkDecls((d) => { held[d.prop] = d.value; }); });
+        expect(held).toEqual({ 'padding-right': 'max(1.75rem, calc(100% - 820px - 1.75rem))' });
+    });
+
     it('on a phone it is one line that scrolls sideways, and a finger gets 44px', () => {
         const css = postcss.parse(readFileSync(path.resolve(import.meta.dirname, '../styles/wiki.css'), 'utf8'));
         const held = (media: RegExp, selector: string) => {

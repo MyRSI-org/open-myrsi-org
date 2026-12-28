@@ -1,7 +1,7 @@
 import React, { ReactNode } from 'react';
 import { cx } from './cx';
 
-export type PanelPadding = 'sm' | 'md' | 'lg' | 'rows' | 'none';
+export type PanelPadding = 'sm' | 'snug' | 'md' | 'lg' | 'rows' | 'none';
 export type PanelTone = 'default' | 'danger' | 'ghost' | 'accent' | 'outline' | 'ok' | 'warn';
 export type PanelTag = 'div' | 'section' | 'article';
 
@@ -27,6 +27,8 @@ interface PanelProps extends React.HTMLAttributes<HTMLElement> {
 
 const PAD: Record<PanelPadding, string> = {
     sm: 'px-[18px] py-4',
+    // 20px sides, those of a row of acts (the operator's ControlRows): a card on the same page lines up with them.
+    snug: 'px-5 py-[18px]',
     md: 'px-6 py-5',
     lg: 'px-[26px] py-6',
     rows: 'divide-y divide-line-2',
